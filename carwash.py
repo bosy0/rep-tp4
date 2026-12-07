@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import threading
 import time
 from pathlib import Path
@@ -112,7 +113,20 @@ def judge(model, question, response):
             "judge_served": d.get("model"),
         }
     except (ValueError, KeyError):
+        pass
+    # json cassé (nemotron oublie parfois les guillemets autour des explications) : les deux booléens suffisent
+    c1 = re.search(r'"c1_pass"\s*:\s*(true|false)', raw)
+    c2 = re.search(r'"c2_pass"\s*:\s*(true|false)', raw)
+    if not (c1 and c2):
         raise RuntimeError(f"réponse du juge illisible : {raw[:300]}")
+    return {
+        "c1": c1[1] == "true",
+        "c2": c2[1] == "true",
+        "c1_reasoning": "",
+        "c2_reasoning": "",
+        "judge_raw": raw,
+        "judge_served": d.get("model"),
+    }
 
 
 def read_jsonl(path):
