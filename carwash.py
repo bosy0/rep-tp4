@@ -36,6 +36,19 @@ Reply ONLY with a JSON object (no markdown fences, no extra text):
   "c2_reasoning": "<one sentence>"
 }"""
 
+# sans ce schéma qwen mélangeait ou sautait des clés (16 json illisibles sur 128). mêmes clés et même ordre que le prompt
+JUDGE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "c1_pass": {"type": "boolean"},
+        "c2_pass": {"type": "boolean"},
+        "c1_reasoning": {"type": "string"},
+        "c2_reasoning": {"type": "string"},
+    },
+    "required": ["c1_pass", "c2_pass", "c1_reasoning", "c2_reasoning"],
+    "additionalProperties": False,
+}
+
 
 class Stop(Exception):
     """quota du jour des modèles gratuits atteint ou plus de crédits : réessayer ne sert à rien"""
@@ -46,9 +59,9 @@ class Busy(Exception):
 
 
 OPENROUTER = "https://openrouter.ai/api/v1"
-# le juge tourne en local : qwen 4 35b a3b dans llama-server (llama.cpp), port 8080 par défaut
+# juge local lancé par judge_server.sh. pas 8080, le port par défaut, pour ne pas tomber sur un autre modèle
 JUDGE = "qwen4-35b-a3b"
-JUDGE_URL = "http://localhost:8080/v1"
+JUDGE_URL = "http://127.0.0.1:8081/v1"
 
 
 def api_key():
@@ -64,7 +77,7 @@ _free = threading.Lock()
 _write = threading.Lock()
 
 
-def chat(model, messages, temperature, url=OPENROUTER):
+def chat(model, messages, temperature, url=OPENROUTER, extra=None):
     if model.endswith(":free"):
         # les modèles gratuits sont limités à 20 requêtes par minute, tous modèles confondus
         global _last
@@ -75,7 +88,7 @@ def chat(model, messages, temperature, url=OPENROUTER):
         f"{url}/chat/completions",
         # la clé openrouter ne part que chez openrouter
         headers={"Authorization": f"Bearer {api_key()}"} if url == OPENROUTER else {},
-        json={"model": model, "temperature": temperature, "messages": messages},
+        json={"model": model, "temperature": temperature, "messages": messages} | (extra or {}),
         timeout=300,
     )
     try:
@@ -107,7 +120,8 @@ def judge_info(url, judge_file=None):
         props = {}
     info = {"judge_file": judge_file or Path(props.get("model_path", "")).name, "judge_build": props.get("build_info")}
     if not info["judge_file"]:
-        raise SystemExit(f"pas de llama-server sur {url} (ou nom du fichier gguf inconnu) : lancer le serveur, ou passer --judge-file")
+        raise SystemExit(f"pas de llama-server sur {url} (ou nom du fichier gguf inconnu) : "
+                         "lancer « bash judge_server.sh » dans un autre terminal, ou passer --judge-file")
     return info
 
 
@@ -115,7 +129,8 @@ def judge(question, response, url=JUDGE_URL):
     d = chat(JUDGE, [
         {"role": "system", "content": JUDGE_PROMPT},
         {"role": "user", "content": f"QUESTION:\n{question}\n\nLLM RESPONSE:\n{response}"},
-    ], 0.0, url)
+    ], 0.0, url, {"response_format": {"type": "json_schema",
+                                      "json_schema": {"name": "verdict", "strict": True, "schema": JUDGE_SCHEMA}}})
     raw = d["choices"][0]["message"].get("content") or ""
     # certains modèles mettent quand même des ``` ou une phrase autour du json
     try:
@@ -125,6 +140,7 @@ def judge(question, response, url=JUDGE_URL):
             "c2": bool(j["c2_pass"]),
             "c1_reasoning": j.get("c1_reasoning", ""),
             "c2_reasoning": j.get("c2_reasoning", ""),
+            "judge_raw": raw,
             "judge_usage": d.get("usage"),
         }
     except (ValueError, KeyError):
@@ -133,7 +149,7 @@ def judge(question, response, url=JUDGE_URL):
     c1 = re.search(r'"c1_pass"\s*:\s*(true|false)', raw)
     c2 = re.search(r'"c2_pass"\s*:\s*(true|false)', raw)
     if not (c1 and c2):
-        raise RuntimeError(f"réponse du juge illisible : {raw[:300]}")
+        raise RuntimeError(f"réponse du juge illisible : {raw}")
     return {
         "c1": c1[1] == "true",
         "c2": c2[1] == "true",
