@@ -1,4 +1,5 @@
 import argparse
+import threading
 import time
 
 from carwash import QUESTIONS, chat, read_jsonl, run_all
@@ -6,7 +7,7 @@ from carwash import QUESTIONS, chat, read_jsonl, run_all
 # modèles gratuits d'openrouter au 7 décembre 2026 (copie de la liste dans data/free-models-2026-12-07.json).
 # on laisse de côté openrouter/free et ~recursive/flint-latest (des alias qui changent de modèle),
 # stealth/tinsel-alpha (anonyme, peut disparaître), scaledown/toolcall et lyria (pas de la discussion)
-MODELS = [
+FREE_MODELS = [
     "google/gemma-4-26b-a4b-it:free",
     "google/gemma-4-31b-it:free",
     "liquid/lfm-3-1.7b:free",
@@ -18,16 +19,29 @@ MODELS = [
     "recursive/flint-v1.1:free",
 ]
 
-p = argparse.ArgumentParser(description="pose les questions v1 et v2 aux modèles gratuits, reprend là où ça s'est arrêté")
-p.add_argument("--runs", type=int, default=50, help="lancements par modèle et par question")
-p.add_argument("--models", nargs="+", default=MODELS)
-p.add_argument("--out", default="data/responses.jsonl")
-args = p.parse_args()
+# les 8 modèles de l'étude (benchmark.yaml, run_v2.py) sauf google/gemini-2.5-pro, retiré d'openrouter
+PAPER_MODELS = [
+    "anthropic/claude-opus-4.7",
+    "anthropic/claude-sonnet-4.6",
+    "openai/gpt-5.5",
+    "openai/gpt-4o",
+    "meta-llama/llama-3.3-70b-instruct",
+    "mistralai/mistral-large-2512",
+    "deepseek/deepseek-chat-v3.1",
+]
 
-done = {(r["model"], r["variant"], r["run"]) for r in read_jsonl(args.out) if not r["error"]}
-# boucle sur les lancements d'abord : si on coupe en route, chaque modèle a à peu près le même n
-todo = [(m, v, i) for i in range(args.runs) for m in args.models for v in QUESTIONS if (m, v, i) not in done]
-print(f"{len(todo)} appels à faire")
+p = argparse.ArgumentParser(description="pose les questions v1 et v2 aux modèles, reprend là où ça s'est arrêté")
+p.add_argument("--paper", action="store_true", help="modèles de l'étude (payants) au lieu des modèles gratuits")
+p.add_argument("--runs", type=int, default=50, help="lancements par modèle et par question")
+p.add_argument("--models", nargs="+")
+p.add_argument("--out")
+args = p.parse_args()
+models = args.models or (PAPER_MODELS if args.paper else FREE_MODELS)
+out = args.out or ("data/paper-responses.jsonl" if args.paper else "data/responses.jsonl")
+
+done = {(r["model"], r["variant"], r["run"]) for r in read_jsonl(out) if not r["error"]}
+todo = {m: [(m, v, i) for i in range(args.runs) for v in QUESTIONS if (m, v, i) not in done] for m in models}
+print(f"{sum(map(len, todo.values()))} appels à faire, dans {out}")
 
 
 def ask(item):
@@ -52,4 +66,10 @@ def ask(item):
     }
 
 
-run_all(todo, lambda it: it[0], ask, args.out)
+# un thread par modèle : un modèle lent (deepseek met ~20 s par réponse) ne bloque pas les autres.
+# les modèles gratuits passent quand même un par un, à cause de la limite de 20 requêtes par minute
+threads = [threading.Thread(target=run_all, args=(items, lambda it: it[0], ask, out)) for items in todo.values() if items]
+for t in threads:
+    t.start()
+for t in threads:
+    t.join()

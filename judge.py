@@ -1,4 +1,5 @@
 import argparse
+from pathlib import Path
 
 from carwash import QUESTIONS, judge, read_jsonl, run_all
 
@@ -7,7 +8,8 @@ p.add_argument("--judge", default="nvidia/nemotron-3-ultra-550b-a55b:free")
 p.add_argument("--responses", default="data/responses.jsonl")
 args = p.parse_args()
 
-out = f"data/verdicts-{args.judge.replace('/', '_').replace(':', '_')}.jsonl"
+# un fichier de verdicts par fichier de réponses et par juge
+out = f"data/verdicts-{Path(args.responses).stem}-{args.judge.replace('/', '_').replace(':', '_')}.jsonl"
 # une relance de run.py peut avoir refait une réponse en erreur, on garde la dernière bonne
 answers = {(r["model"], r["variant"], r["run"]): r for r in read_jsonl(args.responses) if not r["error"]}
 done = {(r["model"], r["variant"], r["run"]) for r in read_jsonl(out) if not r["error"]}

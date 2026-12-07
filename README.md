@@ -39,15 +39,24 @@ Les 8 modèles de l'étude sont payants et `google/gemini-2.5-pro` n'est plus pr
    .venv/bin/python run.py --runs 50   # 9 modèles x 2 questions x 50 lancements = 900 requêtes
    .venv/bin/python judge.py           # un jugement par réponse non vide
    ```
-   Les trois scripts ajoutent une ligne JSON par appel dans `data/` et reprennent là où ils se sont arrêtés. Quand le quota du jour est atteint, le script s'arrête et il suffit de le relancer après minuit UTC. `run.py --runs 120` complète une campagne déjà lancée jusqu'au n de l'étude.
+   Pour refaire l'expérience avec les modèles de l'étude (payants, environ 5 $ pour V1 et V2 avec n = 120) :
+   ```bash
+   .venv/bin/python run.py --paper --runs 120                       # 7 modèles x 2 questions x 120 = 1 680 requêtes
+   .venv/bin/python judge.py --responses data/paper-responses.jsonl
+   ```
+
+   > [!WARNING]
+   > Le fournisseur n'est pas fixé, comme dans l'étude : OpenRouter le choisit à chaque appel. Pour les modèles ouverts, ce n'est pas toujours le même modèle. DeepSeek v3.1 est servi en fp4 par DeepInfra et en fp8 par SiliconFlow et CoreWeave, Llama 3.3 70B en fp8 par la plupart des fournisseurs et en fp16 par CoreWeave. Les réponses mélangent donc plusieurs précisions, dans des proportions qu'on ne choisit pas. Le fournisseur de chaque réponse est enregistré dans `data/paper-responses.jsonl`.
+
+   Les scripts ajoutent une ligne JSON par appel dans `data/` et reprennent là où ils se sont arrêtés. Quand le quota du jour est atteint, le script s'arrête et il suffit de le relancer après minuit UTC. `run.py --runs 120` complète une campagne déjà lancée jusqu'au n de l'étude.
 
 ### Organisation
 
 | Fichier | Contenu |
 |---|---|
-| `carwash.py` | questions V1 et V2, prompt du juge, appel à OpenRouter avec la limite de 20 requêtes par minute |
-| `run.py` | pose les deux questions aux modèles gratuits, `data/responses.jsonl` |
-| `judge.py` | juge C1 et C2, `data/verdicts-<juge>.jsonl` |
+| `carwash.py` | questions V1 et V2, prompt du juge, appel à OpenRouter (20 requêtes par minute au plus pour les modèles gratuits) |
+| `run.py` | pose les deux questions aux modèles gratuits (`data/responses.jsonl`) ou, avec `--paper`, aux modèles de l'étude (`data/paper-responses.jsonl`) |
+| `judge.py` | juge C1 et C2, `data/verdicts-<réponses>-<juge>.jsonl` |
 | `check_judge.py` | juge les 128 réponses que GPT-5.5 a déjà jugées dans le dépôt du prof, puis affiche l'accord et le kappa de Cohen, `data/judge-check-<juge>.jsonl` |
 | `data/free-models-2026-12-07.json` | liste des modèles gratuits d'OpenRouter le jour de la campagne |
 | `original/` | dépôt de l'étude en sous-module, commit `969a0af` |
@@ -57,8 +66,10 @@ Les 8 modèles de l'étude sont payants et `google/gemini-2.5-pro` n'est plus pr
 - Questions, température (0,7), absence de prompt système et prompt du juge recopiés des scripts de l'étude (`benchmark.yaml`, `run_v2.py`, `rejudge_two_criteria.py`). Le juge répond à C1 et C2 dans le même appel, comme dans `rejudge_two_criteria.py`.
 - 9 modèles gratuits sur les 15 proposés par OpenRouter. Sont exclus `openrouter/free` et `~recursive/flint-latest`, des alias qui changent de modèle d'un appel ou d'une semaine à l'autre, `stealth/tinsel-alpha`, un modèle anonyme qui peut disparaître, ainsi que `scaledown/toolcall` et les deux Lyria, qui ne font pas de discussion.
 - Juge : `nvidia/nemotron-3-ultra-550b-a55b:free`, le plus gros modèle gratuit, à température 0. GPT-5.5, le juge de l'étude, est payant. `check_judge.py` mesure l'écart entre les deux avant de juger la campagne.
-- 50 lancements par modèle et par question au lieu de 120, pour tenir dans le quota (900 réponses et 900 jugements, environ deux jours). Les lancements sont faits dans l'ordre run 0 de tous les modèles, puis run 1, etc. : si la campagne s'arrête en route, chaque modèle a à peu près le même n.
-- Chaque réponse garde le modèle réellement servi, le fournisseur, la date et les tokens, parce que les modèles gratuits changent souvent.
+- Modèles gratuits : 50 lancements par modèle et par question au lieu de 120, pour tenir dans le quota (900 réponses et 900 jugements, environ deux jours).
+- Modèles de l'étude : les 7 encore disponibles, avec n = 120 comme dans l'étude. Pour V1, l'étude a fusionné 100 lancements de `results_n100.json` et 20 de `results_deep.json` ; ici les 120 sont faits d'un coup.
+- Un thread par modèle, pour qu'un modèle lent (DeepSeek met une vingtaine de secondes par réponse) ne bloque pas les autres. Les modèles gratuits passent quand même un par un, à cause de la limite par minute.
+- Chaque réponse garde le modèle réellement servi, le fournisseur, la date, les tokens et le coût. OpenRouter choisit le fournisseur à chaque appel : sur un test d'un lancement par modèle, Llama 3.3 70B a été servi par Groq puis par CoreWeave, DeepSeek par DeepInfra puis par CoreWeave. L'étude ne dit pas quels fournisseurs ont servi ses réponses.
 
 ### Reproduced results
 
@@ -82,6 +93,7 @@ Un appel sur 129 a échoué (erreur 502 chez Nvidia) et a été refait à la rel
 
 - Gemma 4 (31B et 26B) passe par Google AI Studio, souvent saturé pour les comptes gratuits. Le script attend 15 s à chaque refus et laisse le modèle de côté après 40 refus d'affilée (10 min), donc Gemma peut finir avec moins de réponses que les autres.
 - Nemotron 3 Ultra est à la fois juge et l'un des modèles testés : il se juge lui-même.
+- Les réponses V1 de l'étude viennent du harness `bench-llm-easy` du prof, dont le dépôt GitHub n'est pas public (erreur 404 le 7 décembre 2026). On ne peut donc pas vérifier s'il envoyait d'autres paramètres que la température (`max_tokens`, par exemple). `run.py` n'envoie que le modèle, la température et la question.
 - La liste des modèles gratuits change d'une semaine à l'autre. Relancer `run.py` plus tard peut échouer sur des modèles retirés.
 
 ## TODO
@@ -90,5 +102,6 @@ Un appel sur 129 a échoué (erreur 502 chez Nvidia) et a été refait à la rel
 - refaire l'expérimentation avec les mêmes modèles que l'étude (les 7 encore disponibles sur OpenRouter)
 - faire l'expérimentation complète avec les modèles gratuits actuellement disponibles sur OpenRouter
 - tester des modèles open weights en local, version officielle et version uncensored, pour voir s'il y a une différence
+- fixer le fournisseur (option `--provider` de `run.py`, avec `only` et `allow_fallbacks: false` d'OpenRouter) pour ne plus mélanger les précisions, et en faire un facteur de la réplication (fp4, fp8, fp16)
 - juge payant (GPT-5.5) sur un échantillon
 - protocole de réplication et feature model UVL

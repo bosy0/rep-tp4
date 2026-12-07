@@ -1,5 +1,6 @@
 import json
 import os
+import threading
 import time
 from pathlib import Path
 
@@ -42,6 +43,10 @@ class Busy(Exception):
     pass
 
 
+# openrouter par défaut, ou un serveur compatible openai (ollama, llama.cpp…) pour les modèles locaux
+BASE_URL = os.environ.get("LLM_BASE_URL", "https://openrouter.ai/api/v1")
+
+
 def api_key():
     if "OPENROUTER_API_KEY" in os.environ:
         return os.environ["OPENROUTER_API_KEY"]
@@ -51,15 +56,19 @@ def api_key():
 
 
 _last = 0.0
+_free = threading.Lock()
+_write = threading.Lock()
 
 
 def chat(model, messages, temperature):
-    # les modèles gratuits sont limités à 20 requêtes par minute
-    global _last
-    time.sleep(max(0, _last + 3.1 - time.monotonic()))
-    _last = time.monotonic()
+    if model.endswith(":free"):
+        # les modèles gratuits sont limités à 20 requêtes par minute, tous modèles confondus
+        global _last
+        with _free:
+            time.sleep(max(0, _last + 3.1 - time.monotonic()))
+            _last = time.monotonic()
     r = httpx.post(
-        "https://openrouter.ai/api/v1/chat/completions",
+        f"{BASE_URL}/chat/completions",
         headers={"Authorization": f"Bearer {api_key()}"},
         json={"model": model, "temperature": temperature, "messages": messages},
         timeout=300,
@@ -130,16 +139,18 @@ def run_all(todo, model_of, do, out_path):
                     later.append(item)
                     continue
                 except DailyLimit:
-                    print(f"quota du jour atteint après {n} appels, relancer après minuit utc (ça reprend où ça s'est arrêté)")
+                    print(f"{m} : quota du jour atteint après {n} appels, relancer après minuit utc (ça reprend où ça s'est arrêté)")
                     return
                 busy[m] = 0
-                out.write(json.dumps(row, ensure_ascii=False) + "\n")
-                out.flush()
+                # plusieurs threads écrivent dans le même fichier (un par modèle dans run.py)
+                with _write:
+                    out.write(json.dumps(row, ensure_ascii=False) + "\n")
+                    out.flush()
                 n += 1
                 if row.get("error"):
                     print(f"erreur {m} : {row['error'][:150]}")
                 if n % 50 == 0:
-                    print(f"{n} faits, {len(todo) - todo.index(item) - 1 + len(later)} restants")
+                    print(f"{m} : {n} faits, {len(todo) - todo.index(item) - 1 + len(later)} restants")
             todo = [it for it in later if busy.get(model_of(it), 0) < 40]
             waits = [pause.get(model_of(it), 0) for it in todo]
             if todo and min(waits) > time.monotonic():
