@@ -1,14 +1,17 @@
 import argparse
 import json
+from pathlib import Path
 
-from carwash import judge, read_jsonl, run_groups
+from carwash import JUDGE_URL, judge, judge_info, read_jsonl, run_groups
 
-p = argparse.ArgumentParser(description="fait passer un juge sur les 128 réponses déjà jugées par gpt-5.5 et mesure l'accord")
-p.add_argument("--judge", default="nvidia/nemotron-3-ultra-550b-a55b:free")
+p = argparse.ArgumentParser(description="fait passer le juge local sur les 128 réponses déjà jugées par gpt-5.5 et mesure l'accord")
 p.add_argument("--sample", default="original/subagent_sample.json")
+p.add_argument("--url", default=JUDGE_URL, help="adresse de llama-server")
+p.add_argument("--judge-file", help="fichier gguf du juge, lu sur llama-server si absent")
 args = p.parse_args()
+info = judge_info(args.url, args.judge_file)
 
-out = f"data/judge-check-{args.judge.replace('/', '_').replace(':', '_')}.jsonl"
+out = f"data/judge-check-{Path(info['judge_file']).stem}.jsonl"
 sample = {it["uid"]: it for it in json.load(open(args.sample))["items"]}
 done = {r["uid"] for r in read_jsonl(out) if not r["error"]}
 todo = [uid for uid in sample if uid not in done]
@@ -17,7 +20,7 @@ todo = [uid for uid in sample if uid not in done]
 def one(uid):
     it = sample[uid]
     try:
-        return {"uid": uid} | judge(args.judge, it["question"], it["response"]) | {"error": None}
+        return {"uid": uid} | info | judge(it["question"], it["response"], args.url) | {"error": None}
     except (RuntimeError, KeyError, IndexError, OSError) as e:
         return {"uid": uid, "error": str(e)}
 

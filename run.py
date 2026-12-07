@@ -1,7 +1,7 @@
 import argparse
 import time
 
-from carwash import QUESTIONS, chat, read_jsonl, run_groups
+from carwash import OPENROUTER, QUESTIONS, chat, read_jsonl, run_groups
 
 # modèles gratuits d'openrouter au 7 décembre 2026 (copie de la liste dans data/free-models-2026-12-07.json).
 # on laisse de côté openrouter/free et ~recursive/flint-latest (des alias qui changent de modèle),
@@ -34,6 +34,7 @@ p.add_argument("--paper", action="store_true", help="modèles de l'étude (payan
 p.add_argument("--runs", type=int, default=50, help="lancements par modèle et par question")
 p.add_argument("--models", nargs="+")
 p.add_argument("--out")
+p.add_argument("--url", default=OPENROUTER, help="openrouter, ou un serveur local compatible openai")
 args = p.parse_args()
 models = args.models or (PAPER_MODELS if args.paper else FREE_MODELS)
 out = args.out or ("data/paper-responses.jsonl" if args.paper else "data/responses.jsonl")
@@ -49,7 +50,7 @@ def ask(item):
     t0 = time.monotonic()
     try:
         # même réglage que l'étude : température 0.7, pas de prompt système
-        d = chat(m, [{"role": "user", "content": QUESTIONS[v]}], 0.7)
+        d = chat(m, [{"role": "user", "content": QUESTIONS[v]}], 0.7, args.url)
         msg = d["choices"][0]["message"]
     except (RuntimeError, KeyError, IndexError, OSError) as e:
         return row | {"error": str(e)}

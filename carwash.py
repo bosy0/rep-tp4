@@ -45,8 +45,10 @@ class Busy(Exception):
     pass
 
 
-# openrouter par défaut, ou un serveur compatible openai (ollama, llama.cpp…) pour les modèles locaux
-BASE_URL = os.environ.get("LLM_BASE_URL", "https://openrouter.ai/api/v1")
+OPENROUTER = "https://openrouter.ai/api/v1"
+# le juge tourne en local : qwen 4 35b a3b dans llama-server (llama.cpp), port 8080 par défaut
+JUDGE = "qwen4-35b-a3b"
+JUDGE_URL = "http://localhost:8080/v1"
 
 
 def api_key():
@@ -62,7 +64,7 @@ _free = threading.Lock()
 _write = threading.Lock()
 
 
-def chat(model, messages, temperature):
+def chat(model, messages, temperature, url=OPENROUTER):
     if model.endswith(":free"):
         # les modèles gratuits sont limités à 20 requêtes par minute, tous modèles confondus
         global _last
@@ -70,8 +72,9 @@ def chat(model, messages, temperature):
             time.sleep(max(0, _last + 3.1 - time.monotonic()))
             _last = time.monotonic()
     r = httpx.post(
-        f"{BASE_URL}/chat/completions",
-        headers={"Authorization": f"Bearer {api_key()}"},
+        f"{url}/chat/completions",
+        # la clé openrouter ne part que chez openrouter
+        headers={"Authorization": f"Bearer {api_key()}"} if url == OPENROUTER else {},
         json={"model": model, "temperature": temperature, "messages": messages},
         timeout=300,
     )
@@ -96,11 +99,23 @@ def chat(model, messages, temperature):
     return data
 
 
-def judge(model, question, response):
-    d = chat(model, [
+def judge_info(url, judge_file=None):
+    """fichier gguf et version de llama.cpp du juge, lus sur /props de llama-server, pour pouvoir le rejouer"""
+    try:
+        props = httpx.get(url.removesuffix("/v1") + "/props", timeout=10).json()
+    except (httpx.HTTPError, ValueError):
+        props = {}
+    info = {"judge_file": judge_file or Path(props.get("model_path", "")).name, "judge_build": props.get("build_info")}
+    if not info["judge_file"]:
+        raise SystemExit(f"pas de llama-server sur {url} (ou nom du fichier gguf inconnu) : lancer le serveur, ou passer --judge-file")
+    return info
+
+
+def judge(question, response, url=JUDGE_URL):
+    d = chat(JUDGE, [
         {"role": "system", "content": JUDGE_PROMPT},
         {"role": "user", "content": f"QUESTION:\n{question}\n\nLLM RESPONSE:\n{response}"},
-    ], 0.0)
+    ], 0.0, url)
     raw = d["choices"][0]["message"].get("content") or ""
     # certains modèles mettent quand même des ``` ou une phrase autour du json
     try:
@@ -110,11 +125,11 @@ def judge(model, question, response):
             "c2": bool(j["c2_pass"]),
             "c1_reasoning": j.get("c1_reasoning", ""),
             "c2_reasoning": j.get("c2_reasoning", ""),
-            "judge_served": d.get("model"),
+            "judge_usage": d.get("usage"),
         }
     except (ValueError, KeyError):
         pass
-    # json cassé (nemotron oublie parfois les guillemets autour des explications) : les deux booléens suffisent
+    # json cassé (des guillemets oubliés autour des explications, vu sur un autre juge) : les deux booléens suffisent
     c1 = re.search(r'"c1_pass"\s*:\s*(true|false)', raw)
     c2 = re.search(r'"c2_pass"\s*:\s*(true|false)', raw)
     if not (c1 and c2):
@@ -125,7 +140,7 @@ def judge(model, question, response):
         "c1_reasoning": "",
         "c2_reasoning": "",
         "judge_raw": raw,
-        "judge_served": d.get("model"),
+        "judge_usage": d.get("usage"),
     }
 
 
