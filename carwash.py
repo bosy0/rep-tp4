@@ -5,6 +5,7 @@ import time
 from pathlib import Path
 
 import httpx
+from tqdm import tqdm
 
 # mêmes questions que l'étude : v1 vient de benchmark.yaml, v2 de run_v2.py
 QUESTIONS = {
@@ -35,8 +36,8 @@ Reply ONLY with a JSON object (no markdown fences, no extra text):
 }"""
 
 
-class DailyLimit(Exception):
-    pass
+class Stop(Exception):
+    """quota du jour des modèles gratuits atteint ou plus de crédits : réessayer ne sert à rien"""
 
 
 class Busy(Exception):
@@ -80,9 +81,15 @@ def chat(model, messages, temperature):
     if "error" in data:
         err = data["error"]
         msg = f"{err.get('message')} {err.get('metadata', '')}"
+        # 402 « in-flight » : openrouter limite le coût des requêtes en cours quand le solde est bas,
+        # ça passe en réessayant un peu plus tard
+        if r.status_code == 402 and "in_flight" in msg:
+            raise Busy(msg)
+        if r.status_code == 402:
+            raise Stop(f"plus assez de crédits ou plafond de la clé atteint : {msg[:200]}")
         if err.get("code") == 429 or r.status_code == 429:
             if "per-day" in msg:
-                raise DailyLimit(msg)
+                raise Stop("quota du jour des modèles gratuits atteint, relancer après minuit utc")
             raise Busy(msg)
         raise RuntimeError(f"{r.status_code} {msg}")
     return data
@@ -111,48 +118,87 @@ def judge(model, question, response):
 def read_jsonl(path):
     if not Path(path).exists():
         return []
-    return [json.loads(line) for line in open(path)]
+    rows = []
+    for line in open(path):
+        # la dernière ligne peut être en cours d'écriture si run.py tourne en même temps
+        try:
+            rows.append(json.loads(line))
+        except ValueError:
+            pass
+    return rows
 
 
-def run_all(todo, model_of, do, out_path):
+def run_all(todo, do, out_path, st):
     """appelle do(item) sur chaque item et ajoute le résultat au jsonl au fur et à mesure.
-    un modèle saturé chez son fournisseur (429) est mis de côté 15 s, puis abandonné après 40 fois de suite (10 min)"""
-    Path(out_path).parent.mkdir(exist_ok=True)
-    pause, busy, n = {}, {}, 0
+    si le fournisseur est saturé (429), on attend 15 s et on réessaie, au plus 40 fois de suite (10 min).
+    st sert à afficher l'avancement, voir run_groups"""
+    busy = 0
     with open(out_path, "a") as out:
         while todo:
-            later = []
-            for item in todo:
-                m = model_of(item)
-                if busy.get(m, 0) >= 40:
-                    continue
-                if pause.get(m, 0) > time.monotonic():
-                    later.append(item)
-                    continue
-                try:
-                    row = do(item)
-                except Busy:
-                    busy[m] = busy.get(m, 0) + 1
-                    if busy[m] == 40:
-                        print(f"{m} saturé chez le fournisseur, on le laisse pour aujourd'hui")
-                    pause[m] = time.monotonic() + 15
-                    later.append(item)
-                    continue
-                except DailyLimit:
-                    print(f"{m} : quota du jour atteint après {n} appels, relancer après minuit utc (ça reprend où ça s'est arrêté)")
-                    return
-                busy[m] = 0
-                # plusieurs threads écrivent dans le même fichier (un par modèle dans run.py)
-                with _write:
-                    out.write(json.dumps(row, ensure_ascii=False) + "\n")
-                    out.flush()
-                n += 1
-                if row.get("error"):
-                    print(f"erreur {m} : {row['error'][:150]}")
-                if n % 50 == 0:
-                    print(f"{m} : {n} faits, {len(todo) - todo.index(item) - 1 + len(later)} restants")
-            todo = [it for it in later if busy.get(model_of(it), 0) < 40]
-            waits = [pause.get(model_of(it), 0) for it in todo]
-            if todo and min(waits) > time.monotonic():
-                time.sleep(min(waits) - time.monotonic())
-    print(f"fini, {n} appels")
+            try:
+                row = do(todo[0])
+            except Busy:
+                busy += 1
+                if busy == 40:
+                    st["msgs"].append("saturé chez le fournisseur, laissé pour aujourd'hui")
+                    break
+                st["waiting"] = True
+                time.sleep(15)
+                continue
+            except Stop as e:
+                st["msgs"].append(f"{e} (ça reprendra où ça s'est arrêté)")
+                break
+            busy = 0
+            st["waiting"] = False
+            # plusieurs threads écrivent dans le même fichier (un par modèle dans run.py)
+            with _write:
+                out.write(json.dumps(row, ensure_ascii=False) + "\n")
+                out.flush()
+            todo.pop(0)
+            st["done"] += 1
+            if row.get("error"):
+                st["errors"] += 1
+                st["msgs"].append(f"erreur : {row['error'][:150]}")
+    st["finished"] = True
+
+
+class Bar(tqdm):
+    # tqdm met une virgule devant {postfix}, on passe par un champ à nous
+    status = ""
+
+    @property
+    def format_dict(self):
+        return super().format_dict | {"status": self.status}
+
+
+def run_groups(groups, do, out_path):
+    """un thread par groupe (un groupe = un modèle) et une barre par groupe.
+    groups : {nom: (items à faire, total en comptant ce qui est déjà fait)}.
+    seul le thread principal écrit dans le terminal, sinon les barres se dupliquent"""
+    Path(out_path).parent.mkdir(exist_ok=True)
+    width = max(map(len, groups))
+    states, bars, threads = {}, {}, []
+    for i, (name, (todo, total)) in enumerate(groups.items()):
+        states[name] = st = {"done": 0, "errors": 0, "waiting": False, "finished": False, "msgs": []}
+        bars[name] = Bar(total=total, initial=total - len(todo), position=i, ncols=80, desc=name.ljust(width),
+                         bar_format="{desc}  {bar:30} {n_fmt:>4}/{total_fmt:<4}  {status}")
+        threads.append(threading.Thread(target=run_all, args=(todo, do, out_path, st), daemon=True))
+    for t in threads:
+        t.start()
+    while True:
+        running = any(t.is_alive() for t in threads)
+        for name, bar in bars.items():
+            st = states[name]
+            while st["msgs"]:
+                tqdm.write(f"{name} : {st['msgs'].pop(0)}")
+            bar.update(bar.total - len(groups[name][0]) - bar.n)
+            status = "fini" if st["finished"] else "en attente" if st["waiting"] else ""
+            if st["errors"]:
+                status += f", {st['errors']} erreur" + "s" * (st["errors"] > 1)
+            bar.status = status.strip(", ")
+            bar.refresh()
+        if not running:
+            break
+        time.sleep(0.5)
+    for bar in bars.values():
+        bar.close()

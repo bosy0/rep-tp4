@@ -1,7 +1,7 @@
 import argparse
 import json
 
-from carwash import judge, read_jsonl, run_all
+from carwash import judge, read_jsonl, run_groups
 
 p = argparse.ArgumentParser(description="fait passer un juge sur les 128 réponses déjà jugées par gpt-5.5 et mesure l'accord")
 p.add_argument("--judge", default="nvidia/nemotron-3-ultra-550b-a55b:free")
@@ -22,7 +22,7 @@ def one(uid):
         return {"uid": uid, "error": str(e)}
 
 
-run_all(todo, lambda uid: args.judge, one, out)
+run_groups({"vérification": (todo, len(sample))}, one, out)
 
 
 def kappa(pairs):

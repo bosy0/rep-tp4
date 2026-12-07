@@ -1,8 +1,7 @@
 import argparse
-import threading
 import time
 
-from carwash import QUESTIONS, chat, read_jsonl, run_all
+from carwash import QUESTIONS, chat, read_jsonl, run_groups
 
 # modèles gratuits d'openrouter au 7 décembre 2026 (copie de la liste dans data/free-models-2026-12-07.json).
 # on laisse de côté openrouter/free et ~recursive/flint-latest (des alias qui changent de modèle),
@@ -68,8 +67,4 @@ def ask(item):
 
 # un thread par modèle : un modèle lent (deepseek met ~20 s par réponse) ne bloque pas les autres.
 # les modèles gratuits passent quand même un par un, à cause de la limite de 20 requêtes par minute
-threads = [threading.Thread(target=run_all, args=(items, lambda it: it[0], ask, out)) for items in todo.values() if items]
-for t in threads:
-    t.start()
-for t in threads:
-    t.join()
+run_groups({m.split("/")[1]: (items, 2 * args.runs) for m, items in todo.items()}, ask, out)

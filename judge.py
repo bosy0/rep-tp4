@@ -1,7 +1,7 @@
 import argparse
 from pathlib import Path
 
-from carwash import QUESTIONS, judge, read_jsonl, run_all
+from carwash import QUESTIONS, judge, read_jsonl, run_groups
 
 p = argparse.ArgumentParser(description="juge les réponses de run.py (c1 et c2), reprend là où ça s'est arrêté")
 p.add_argument("--judge", default="nvidia/nemotron-3-ultra-550b-a55b:free")
@@ -27,4 +27,4 @@ def one(key):
         return row | {"error": str(e)}
 
 
-run_all(todo, lambda k: args.judge, one, out)
+run_groups({"jugements": (todo, sum(1 for r in answers.values() if r["response"]))}, one, out)
