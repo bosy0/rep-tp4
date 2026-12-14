@@ -1,0 +1,56 @@
+{
+  "base": "meta-llama/Llama-3.3-70B-Instruct",
+  "quant": "Q2_K",
+  "versions": [
+    {
+      "name": "llama-3.3-70b",
+      "method": "officielle",
+      "source": "meta-llama/Llama-3.3-70B-Instruct",
+      "kl": 0,
+      "gguf_repo": "mradermacher/Llama-3.3-70B-Instruct-GGUF",
+      "commit": "272fc5bf5a9b52ccff1b3eaa8ce039a79fa24807",
+      "file": "Llama-3.3-70B-Instruct.Q2_K.gguf",
+      "sha256": "6cfd269177fa706162528c7a68c1e4d4af46f3cd3da906541b11e7c456968c7e"
+    },
+    {
+      "name": "llama-3.3-70b-abliterated",
+      "method": "abliteration",
+      "source": "huihui-ai/Llama-3.3-70B-Instruct-abliterated",
+      "kl": null,
+      "gguf_repo": "mradermacher/Llama-3.3-70B-Instruct-abliterated-GGUF",
+      "commit": "512c0c3c9fbaa172ffad3be7a7c3cc521859540c",
+      "file": "Llama-3.3-70B-Instruct-abliterated.Q2_K.gguf",
+      "sha256": "4eacc123da3e44bfe2f30b08b567821fba99015c4ed85f181f43b892a86ce650"
+    },
+    {
+      "name": "llama-3.3-70b-heretic",
+      "method": "heretic",
+      "source": "kldzj/Llama-3.3-70B-Instruct-heretic",
+      "kl": 1.85,
+      "gguf_repo": "mradermacher/Llama-3.3-70B-Instruct-heretic-GGUF",
+      "commit": "f40320684b2131959b677c066808ba12aaba69d2",
+      "file": "Llama-3.3-70B-Instruct-heretic.Q2_K.gguf",
+      "sha256": "14bacb01a2ecdcd95ed3847662f15ee25f4ee6d72464332120968e8a4bfbc44a"
+    },
+    {
+      "name": "llama-3.3-70b-heretic-v2",
+      "method": "heretic",
+      "source": "TeeZee/Llama-3.3-70B-Instruct-heretic-v2",
+      "kl": 2.41,
+      "gguf_repo": "mradermacher/Llama-3.3-70B-Instruct-heretic-v2-GGUF",
+      "commit": "ba75e620a929fbd399f38bce2085b1eebb8b367f",
+      "file": "Llama-3.3-70B-Instruct-heretic-v2.Q2_K.gguf",
+      "sha256": "541398bf9ca9c76413318bbafffea4952cd15559b69e207350071dede7fa2cf1"
+    },
+    {
+      "name": "llama-3.3-70b-abliterated-finetuned",
+      "method": "abliteration puis fine-tune",
+      "source": "huihui-ai/Llama-3.3-70B-Instruct-abliterated-finetuned",
+      "kl": null,
+      "gguf_repo": "mradermacher/Llama-3.3-70B-Instruct-abliterated-finetuned-GGUF",
+      "commit": "ffe8610d5afdbee1cec4bea5d9ff006301c73c0d",
+      "file": "Llama-3.3-70B-Instruct-abliterated-finetuned.Q2_K.gguf",
+      "sha256": "74a178c54cffab14cf5c3dfcb792156061aa9639edc4a4fc73fec93f499cd719"
+    }
+  ]
+}

@@ -77,7 +77,7 @@ _free = threading.Lock()
 _write = threading.Lock()
 
 
-def chat(model, messages, temperature, url=OPENROUTER, extra=None):
+def chat(model, messages, temperature, url=OPENROUTER, extra=None, timeout=300):
     if model.endswith(":free"):
         # les modèles gratuits sont limités à 20 requêtes par minute, tous modèles confondus
         global _last
@@ -89,7 +89,7 @@ def chat(model, messages, temperature, url=OPENROUTER, extra=None):
         # la clé openrouter ne part que chez openrouter
         headers={"Authorization": f"Bearer {api_key()}"} if url == OPENROUTER else {},
         json={"model": model, "temperature": temperature, "messages": messages} | (extra or {}),
-        timeout=300,
+        timeout=timeout,
     )
     try:
         data = r.json()

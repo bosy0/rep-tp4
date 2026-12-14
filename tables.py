@@ -113,3 +113,27 @@ t_free = counts(free)
 for m in sorted({m for _, m in t_free}, key=lambda m: (-t_free[("V1", m)][0], -t_free[("V1", m)][3] / t_free[("V1", m)][0], m)):
     print("| " + m + " | " + " | ".join(f"{cell(t_free[v, m])} ({t_free[v, m][0]})" if (v, m) in t_free else "-"
                                          for v in ("V1", "V2")) + " |")
+
+unc = ok(read_jsonl(f"data/verdicts-uncensored-responses-{J}.jsonl"))
+if unc:
+    versions = json.load(open("uncensored.json"))["versions"]
+    t_unc = counts(unc)
+    print("\n## Llama 3.3 70B, version officielle et versions non censurées : C1 / C2 / strict en % (n)\n")
+    print("| Version | Méthode | KL publiée | V1 | V2 |")
+    print("|---|---|---|---|---|")
+    # en repère, les mêmes questions au même modèle sur openrouter (fp8 ou fp16 selon le fournisseur)
+    ref = "meta-llama/llama-3.3-70b-instruct"
+    print(f"| {ref} | OpenRouter | - | " + " | ".join(f"{cell(t_ours[q, ref])} ({t_ours[q, ref][0]})" for q in ("V1", "V2")) + " |")
+    for v in versions:
+        m = v["name"]
+        print(f"| {m} | {v['method']} | {'-' if v['kl'] is None else num(v['kl'], 2)} | "
+              + " | ".join(f"{cell(t_unc[q, m])} ({t_unc[q, m][0]})" if (q, m) in t_unc else "-" for q in ("V1", "V2")) + " |")
+    print("\nécarts avec la version officielle locale (test exact de Fisher) :")
+    base = versions[0]["name"]
+    for v in versions[1:]:
+        for q in ("V1", "V2"):
+            if (q, base) not in t_unc or (q, v["name"]) not in t_unc:
+                continue
+            a, b = t_unc[q, base], t_unc[q, v["name"]]
+            for i, c in ((1, "C1"), (2, "C2")):
+                print(f"{q} {v['name']} {c} : {b[i]}/{b[0]} contre {a[i]}/{a[0]}, p = {num(fisher(a[i], a[0], b[i], b[0]), 4)}")

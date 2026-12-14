@@ -76,7 +76,17 @@ Ce dépôt repose les mêmes questions, avec les mêmes réglages, aux 7 modèle
    ```bash
    .venv/bin/python tables.py      # ou docker run --rm laveauto
    ```
-   Affiche tous les chiffres de la partie résultats, à partir de `data/` et `original/` : vérification du juge, tableaux V1 et V2, effet du juge, effet des réponses, modèles gratuits.
+   Affiche tous les chiffres de la partie résultats, à partir de `data/` et `original/` : vérification du juge, tableaux V1 et V2, effet du juge, effet des réponses, modèles gratuits, versions non censurées.
+
+6. **Versions non censurées de Llama 3.3 70B** (en local)
+
+   Les 5 versions (officielle, abliterated, deux Heretic, abliterated puis fine-tune) sont décrites dans `uncensored.json` : méthode, dépôt source, dépôt GGUF, commit, fichier Q2_K de 26,4 Go et SHA-256. Les fichiers vont dans `~/IA/modeles/llama-3.3-70b/` (`--models-dir` pour changer), environ 132 Go en tout.
+   ```bash
+   .venv/bin/python local_run.py --download     # télécharge ce qui manque, puis 5 x 2 questions x 100 réponses
+   bash judge_server.sh                         # une fois local_run.py fini, puis dans un autre terminal :
+   .venv/bin/python judge.py --responses data/uncensored-responses.jsonl
+   ```
+   Pour chaque version, `local_run.py` vérifie le SHA-256 du fichier, lance `model_server.sh`, vérifie sur `/props` que le serveur sert bien ce fichier, pose les questions, puis arrête le serveur avant de passer à la suivante. Les journaux du serveur restent à côté des modèles. `bash uncensored.sh` enchaîne réponses, jugement et tableaux en une commande.
 
 ### Organisation
 
@@ -87,6 +97,10 @@ Ce dépôt repose les mêmes questions, avec les mêmes réglages, aux 7 modèle
 | `judge_server.sh` | lance le juge local : `llama-server` avec Qwen 4 35B A3B et sa table engram, sur `127.0.0.1:8081` |
 | `judge.py` | juge C1 et C2, `data/verdicts-<réponses>-<fichier gguf>.jsonl` (`original` pour les réponses du prof) |
 | `tables.py` | recalcule les tableaux du README à partir de `data/` et `original/` |
+| `uncensored.json` | les 5 versions de Llama 3.3 70B comparées : méthode, sources, commit et SHA-256 du fichier GGUF |
+| `local_run.py` | pose les deux questions à chaque version locale, une à la fois, `data/uncensored-responses.jsonl` |
+| `model_server.sh` | lance le modèle testé dans `llama-server`, sur `127.0.0.1:8082` |
+| `uncensored.sh` | provisoire : enchaîne `local_run.py`, le juge et `tables.py` |
 | `Dockerfile` | image Python 3.14.10 avec les dépendances figées, lance `tables.py` par défaut |
 | `check_judge.py` | juge les 128 réponses que GPT-5.5 a déjà jugées dans le dépôt du prof, puis affiche l'accord et le kappa de Cohen, `data/judge-check-<fichier gguf>.jsonl` |
 | `data/free-models-2026-12-07.json` | liste des modèles gratuits d'OpenRouter le jour de la campagne |
@@ -104,6 +118,7 @@ Ce dépôt repose les mêmes questions, avec les mêmes réglages, aux 7 modèle
 - Modèles de l'étude : les 7 encore disponibles, avec n = 120 comme dans l'étude. Pour V1, l'étude a fusionné 100 lancements de `results_n100.json` et 20 de `results_deep.json` ; ici les 120 sont faits d'un coup.
 - Un thread par modèle, pour qu'un modèle lent (DeepSeek met une vingtaine de secondes par réponse) ne bloque pas les autres. Les modèles gratuits passent quand même un par un, à cause de la limite par minute.
 - Avec un petit solde, OpenRouter limite le coût total des requêtes en cours (erreur 402 « in-flight budget ») : sans `max_tokens`, chaque requête est comptée au coût maximal, donc 7 modèles en parallèle dépassent vite. Le script attend 15 s et réessaie, comme pour un fournisseur saturé. On n'envoie pas de `max_tokens` pour rester comme l'étude.
+- Versions non censurées : Llama 3.3 70B, parce que c'est un modèle de l'étude, qu'il est entre les deux en V1 (pas d'effet plafond) et qu'il répond court. Les 5 versions sont quantifiées en Q2_K par le même auteur (`mradermacher`), donc avec la même chaîne de conversion. Seule la température est envoyée comme dans l'étude : `top_k`, `top_p`, `min_p` et la pénalité de répétition, que llama.cpp applique par défaut, sont désactivés. La graine vaut le numéro du lancement, la même dans chaque version, et elle est notée avec chaque réponse. Au plus 2 048 tokens par réponse, au cas où une réponse partirait en boucle (384 au plus sur OpenRouter).
 - Chaque réponse garde le modèle réellement servi, le fournisseur, la date, les tokens et le coût. OpenRouter choisit le fournisseur à chaque appel : sur un test d'un lancement par modèle, Llama 3.3 70B a été servi par Groq puis par CoreWeave, DeepSeek par DeepInfra puis par CoreWeave. L'étude ne dit pas quels fournisseurs ont servi ses réponses.
 
 ### Reproduced results
@@ -190,11 +205,12 @@ Durée : environ 5,4 s par jugement sur la machine du TP, soit 2 h 30 pour les 1
 - Le juge local n'est pas neutre par rapport à GPT-5.5 (voir plus haut) : les chiffres d'Opus 4.7 en V2 dépendent plus du juge que du modèle.
 - Le juge reste hors du conteneur : il demande un GPU, 25 Go de poids et un llama.cpp compilé pour CUDA. Le conteneur l'appelle par le réseau (`--network host`).
 - La campagne des modèles gratuits est incomplète (608 réponses sur 900).
+- Versions non censurées : le Q2_K ajoute son propre bruit à celui de la décensure, mais il est le même pour les 5 versions. Les KL publiées sont mesurées par chaque auteur sur ses propres prompts, elles ne se comparent pas entre elles.
 
 ## TODO
 
 - finir la campagne des modèles gratuits (relancer `run.py --runs 50` puis `judge.py --responses data/responses.jsonl`, qui reprennent où ils en sont)
-- tester des modèles open weights en local, version officielle et version uncensored, pour voir s'il y a une différence
+- mesurer la KL de chaque version non censurée sur un même texte (`llama-perplexity --kl-divergence`)
 - fixer le fournisseur (option `--provider` de `run.py`, avec `only` et `allow_fallbacks: false` d'OpenRouter) pour ne plus mélanger les précisions, et en faire un facteur de la réplication (fp4, fp8, fp16)
 - juge payant (GPT-5.5) sur un échantillon
 - protocole de réplication et feature model UVL
