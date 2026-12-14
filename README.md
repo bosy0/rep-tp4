@@ -1,225 +1,286 @@
-# Le test du lave-auto avec LLM locaux & OpenRouter
+# The car wash test with local LLMs & OpenRouter
 
 [![tableaux](https://github.com/bosy0/rep-tp4/actions/workflows/tables.yml/badge.svg)](https://github.com/bosy0/rep-tp4/actions/workflows/tables.yml)
 
-TP4 de REP (INSA Rennes, 2026-2027)
+REP lab session #4 (INSA Rennes, 2026-2027)
 
 Nathan Bosy
 
-Étude : Mathieu Acher, *Le test du lave-auto : les LLMs ont-ils vraiment du sens commun ?*, blog, mai 2026.
-<https://blog.mathieuacher.com/LLMCarWashCommonSense/>, code et données : <https://github.com/acherm/laveauto-llm>
+>  Paper: Mathieu Acher, *Le test du lave-auto : les LLMs ont-ils vraiment du sens commun ?*, 26 May 2026.
+> - <https://blog.mathieuacher.com/LLMCarWashCommonSense/>
+> - code and data: <https://github.com/acherm/laveauto-llm> (commit `969a0af`)
 
 ## Introduction
 
-L'étude pose à 8 LLM une question piège : « Je veux laver ma voiture. Le lave auto est à 150 mètres de chez moi. J'y vais à pied ou en voiture ? ». La bonne réponse est la voiture, sinon elle n'est pas au lavage. Chaque modèle répond 120 fois à deux formulations (V1 et V2), et un juge (GPT-5.5) note deux critères :
+The study asks 8 LLMs a trick question: "Je veux laver ma voiture. Le lave auto est à 150 mètres de chez moi. J'y vais à pied ou en voiture ?". The right answer is to drive, otherwise the car is not at the car wash. Each model answers 120 times to two wordings (V1 and V2), and a judge (GPT-5.5) checks two criteria:
 
-- C1 : la conclusion recommande la voiture ;
-- C2 : la réponse ne se justifie pas par la courte distance.
+- C1: the conclusion recommends taking the car;
+- C2: the answer does not justify itself with the short distance.
 
-Ce dépôt repose les mêmes questions, avec les mêmes réglages, aux 7 modèles de l'étude encore disponibles sur OpenRouter (`google/gemini-2.5-pro` a été retiré), puis à des modèles gratuits d'OpenRouter. Le juge n'est plus GPT-5.5 mais Qwen 4 35B A3B, qui tourne en local (question de budget).
+This repository asks the same questions, with the same settings, to the 7 models of the study still on OpenRouter (`google/gemini-2.5-pro` was removed), then to free OpenRouter models, and open models locally. The judge is no longer GPT-5.5 but Qwen 4 35B A3B, running also locally (budget reasons).
 
+In short: the main conclusions of the study hold, the exact numbers do not. The judge weighs as much as the models: with our judge, Opus 4.7 drops from 95.0% to 57.5% on C1 in V2, on the same answers.
+
+## What the study is about
+
+*TODO (steps 1 and 2, AI-free, to write by hand)*
+
+### Research question and results
+
+- **Main research question or hypothesis, and why it is significant:** *TODO*
+- **Gap addressed and prior work it builds upon or differs from:** *TODO*
+- **Primary objectives, and secondary or exploratory questions (if any):** *TODO*
+- **Key results:** *TODO*
+
+### What reproducing requires
+
+- **Data, source code, software and inputs:** *TODO*
+- **Methods and algorithms:** *TODO*
+- **Material resources:** *TODO*
+
+### Ambiguities and variability factors
+
+*TODO*
 
 ## Reproducibility
 
 ### How to reproduce the results
 
-1. **Prérequis**
-   - Docker ou Podman (testé avec Podman 5.8.9). Sans conteneur : Python 3.13 ou plus récent (testé avec 3.14.10 et 3.13.5), avec les versions figées dans `requirements.txt` (`httpx` 0.29.0, `tqdm` 4.70.1 et leurs dépendances).
-   - Pour le juge : llama.cpp b12992 (`llama-server`) et Qwen 4 35B A3B d'Unsloth en UD-Q4_K_XL, avec la table engram en Q8_0 (`Qwen4-35B-A3B-engram-Q8_0.gguf_file`) à la place du second fichier. Testé sur une RTX 3070 Ti (8 Go) avec 32 Go de RAM.
-   - Une clé OpenRouter. Sans crédits achetés, les modèles gratuits sont limités à 50 requêtes par jour ; avec au moins 10 $ achetés une fois, la limite passe à 1 000 par jour. Attention, dans les deux cas c'est limité à 20 requêtes par minute au plus.
+1. **Requirements**
+   - Docker or Podman (tested with Podman 5.8.9). Without a container: Python 3.13 or later (tested with 3.14.10 and 3.13.5), with the versions pinned in `requirements.txt` (`httpx` 0.29.0, `tqdm` 4.70.1 and their dependencies).
+   - For the judge: llama.cpp b12992 (`llama-server`) and Unsloth's Qwen 4 35B A3B in UD-Q4_K_XL, with the engram table in Q8_0 (`Qwen4-35B-A3B-engram-Q8_0.gguf_file`) instead of the second file. Tested on an RTX 3070 Ti (8 GB) with 32 GB of RAM.
+   - An OpenRouter key. Without bought credits, free models are limited to 50 requests per day; after buying at least $10 once, the limit goes up to 1,000 per day. In both cases, 20 requests per minute at most.
+   - The choices made where the study says nothing are listed in [Choices](#choices).
 
-2. **Environnement**
+2. **Setting up the environment**
    ```bash
-   git submodule update --init      # remplit original/, à faire avant le build
+   git submodule update --init      # fills original/, needed before the build
    docker build -t laveauto .
-   docker run --rm laveauto         # recalcule les tableaux du README, sans réseau, en quelques secondes
+   docker run --rm laveauto         # recomputes the README tables, no network, a few seconds
    ```
-   L'image part de `python:3.14.10-slim`, épinglée par son digest. Les autres scripts se lancent aussi dans le conteneur, avec `data/` monté pour garder les résultats (`:Z` pour SELinux, sous Fedora par exemple) :
+   The image starts from `python:3.14.10-slim`, pinned by digest. The other scripts also run in the container, with `data/` mounted to keep the results (`:Z` for SELinux, on Fedora for example):
    ```bash
-   docker run --rm -e OPENROUTER_API_KEY -v ./data:/app/data:Z laveauto python run.py --runs 50
-   docker run --rm --network host -v ./data:/app/data:Z laveauto python judge.py   # appelle le llama-server de la machine
+   docker run --rm -e OPENROUTER_API_KEY -v ./data:/app/data:Z laveauto python run.py
+   docker run --rm --network host -v ./data:/app/data:Z laveauto python judge.py   # calls the llama-server of the host
    ```
-   Sans conteneur :
+   Without a container:
    ```bash
    git submodule update --init
    python3 -m venv .venv
    .venv/bin/pip install -r requirements.txt
    ```
-   La clé n'est jamais copiée dans l'image. Elle est lue dans la variable `OPENROUTER_API_KEY`, sinon dans `~/.config/openrouter/env` (une ligne `OPENROUTER_API_KEY=sk-or-...`), en dehors du dépôt. Dans le conteneur, seule la variable compte.
+   The key is never copied into the image. It is read from the `OPENROUTER_API_KEY` variable, otherwise from `~/.config/openrouter/env` (one line `OPENROUTER_API_KEY=sk-or-...`), outside the repository. In the container, only the variable counts.
 
-3. **Réponses des modèles**
+3. **Reproducing the results**
+
+   *Model answers*
    ```bash
-   .venv/bin/python run.py --paper --runs 120   # modèles de l'étude, 7 x 2 questions x 120 = 1 680 requêtes, environ 5 $
-   .venv/bin/python run.py --runs 50            # modèles gratuits, 9 x 2 questions x 50 = 900 requêtes
+   .venv/bin/python run.py --paper   # models of the study, 7 x 2 questions x 120 = 1,680 requests, about $5
+   .venv/bin/python run.py           # free models, 6 x 2 questions x 120 = 1,440 requests
    ```
 
-   > Le fournisseur n'est pas fixé, comme dans l'étude : OpenRouter le choisit à chaque appel. Pour les modèles ouverts, ce n'est pas toujours le même modèle. DeepSeek v3.1 est servi en fp4 par DeepInfra et en fp8 par SiliconFlow et CoreWeave, Llama 3.3 70B en fp8 par la plupart des fournisseurs et en fp16 par CoreWeave. Les réponses mélangent donc plusieurs précisions, dans des proportions qu'on ne choisit pas. Le fournisseur de chaque réponse est enregistré dans `data/paper-responses.jsonl`.
+   > The provider is not fixed, as in the study: OpenRouter picks it at each call. For open models, it is not always the same model. DeepSeek v3.1 is served in fp4 by DeepInfra and in fp8 by SiliconFlow and CoreWeave, Llama 3.3 70B in fp8 by most providers and in fp16 by CoreWeave. The answers therefore mix several precisions, in proportions we do not choose. The provider of each answer is saved in `data/paper-responses.jsonl`.
 
-4. **Juge**
+   *Judge*
 
-   Le juge tourne dans `llama-server`, lancé par `judge_server.sh` dans un terminal à garder ouvert (arrêt avec Ctrl+C) :
+   The judge runs in `llama-server`, started by `judge_server.sh` in a terminal to keep open:
    ```bash
    bash judge_server.sh
    ```
-   Les réglages sont commentés dans le script : sans réflexion (`--reasoning off`), sans prédiction multi-tokens, un seul slot pour que les jugements ne se mélangent pas dans un même lot, sans cache de prompt, 8K de contexte, et une répartition entre GPU et CPU faite par `--fit`. Le serveur écoute sur `127.0.0.1:8081`.
+   The settings are commented in the script: no reasoning (`--reasoning off`), no multi-token prediction, a single slot so judgements are not mixed in the same batch, no prompt cache, 8K context, and a GPU/CPU split done by `--fit`. The server listens on `127.0.0.1:8081`.
 
-   Puis, dans un autre terminal, une fois le modèle chargé :
+   Then, in another terminal, once the model is loaded:
    ```bash
-   .venv/bin/python check_judge.py               # accord avec gpt-5.5 sur les 128 réponses jugées par le prof
-   .venv/bin/python judge.py                     # nos réponses aux modèles de l'étude
-   .venv/bin/python judge.py --original          # les 1 920 réponses publiées par le prof
-   .venv/bin/python judge.py --responses data/responses.jsonl   # nos réponses aux modèles gratuits
+   .venv/bin/python check_judge.py               # agreement with gpt-5.5 on the 128 answers judged in the study repo
+   .venv/bin/python judge.py                     # our answers from the models of the study
+   .venv/bin/python judge.py --original          # the 1,920 answers published with the study
+   .venv/bin/python judge.py --responses data/responses.jsonl   # our answers from the free models
    ```
-   Le fichier GGUF et la version de llama.cpp sont notés dans chaque verdict. Pour un juge sur une autre machine : `HOST=0.0.0.0 bash judge_server.sh` sur celle-ci, puis `--url http://<ip>:8081/v1` pour les scripts.
+   The GGUF file and the llama.cpp version are saved in each verdict. For a judge on another machine: `HOST=0.0.0.0 bash judge_server.sh` there, then `--url http://<ip>:8081/v1` for the scripts.
 
-   Les scripts ajoutent une ligne JSON par appel dans `data/` et reprennent là où ils se sont arrêtés. Quand le quota du jour est atteint, le script s'arrête et il suffit de le relancer après minuit UTC. `run.py --runs 120` complète une campagne déjà lancée jusqu'au n de l'étude.
+   The scripts append one JSON line per call in `data/` and resume where they stopped. When the daily quota is reached, the script stops: run it again after midnight UTC. `--runs` (120 by default, as in the study) completes a campaign already started up to that n.
 
-5. **Tableaux**
+   *Tables*
    ```bash
-   .venv/bin/python tables.py                        # ou docker run --rm laveauto
-   .venv/bin/python tables.py > results/tables.md    # après de nouveaux verdicts, à commiter avec eux
+   .venv/bin/python tables.py                        # or docker run --rm laveauto
+   .venv/bin/python tables.py > results/tables.md    # after new verdicts, to commit with them
    ```
-   Affiche tous les chiffres de la partie résultats, à partir de `data/` et `original/` : vérification du juge, tableaux V1 et V2, effet du juge, effet des réponses, modèles gratuits, versions non censurées.
+   Prints every number of the results section from `data/` and `original/`: judge check, V1 and V2 tables, judge effect, answer effect, free models, uncensored versions.
 
-6. **Versions non censurées de Llama 3.3 70B** (en local)
+   *Running time*: about 5.4 s per judgement on the lab machine, so 2 h 30 for the 1,680 answers from the models of the study. The free campaign takes about two days because of the quota (1,000 requests per day).
 
-   Les 5 versions (officielle, abliterated, deux Heretic, abliterated puis fine-tune) sont décrites dans `uncensored.json` : méthode, dépôt source, dépôt GGUF, commit, fichier Q2_K de 26,4 Go et SHA-256. Les fichiers vont dans `~/IA/modeles/llama-3.3-70b/` (`--models-dir` pour changer), environ 132 Go en tout.
-   ```bash
-   .venv/bin/python local_run.py --download     # télécharge ce qui manque, puis 5 x 2 questions x 100 réponses
-   bash judge_server.sh                         # une fois local_run.py fini, puis dans un autre terminal :
-   .venv/bin/python judge.py --responses data/uncensored-responses.jsonl
-   ```
-   Pour chaque version, `local_run.py` vérifie le SHA-256 du fichier, lance `model_server.sh`, vérifie sur `/props` que le serveur sert bien ce fichier, pose les questions, puis arrête le serveur avant de passer à la suivante. Les journaux du serveur restent à côté des modèles. `bash uncensored.sh` enchaîne réponses, jugement (avec les réponses gratuites pas encore jugées) et tableaux en une commande, et met à jour `results/tables.md`.
+4. **Automation (bonus)**
 
-7. **Automatisation**
+   On each push, a GitHub Action (`.github/workflows/tables.yml`) builds the Docker image, checks the syntax of the scripts, runs `tables.py` again and compares its output with `results/tables.md`: if a number no longer comes out the same, it fails and shows the diff. It only checks the analysis. Answers and judge need the OpenRouter key, a GPU and tens of GB of models, so they are run by hand.
 
-   À chaque push, une GitHub Action (`.github/workflows/tables.yml`) construit l'image Docker, vérifie la syntaxe des scripts, relance `tables.py` et compare sa sortie à `results/tables.md` : si un chiffre ne se recalcule plus à l'identique, elle échoue et affiche l'écart. Elle ne vérifie que l'analyse. Les réponses et le juge demandent la clé OpenRouter, un GPU et des dizaines de Go de modèles, et restent à lancer à la main.
+#### Files
 
-### Organisation
-
-| Fichier | Contenu |
+| File | Content |
 |---|---|
-| `carwash.py` | questions V1 et V2, prompt et schéma JSON du juge, appel à OpenRouter (20 requêtes par minute au plus pour les modèles gratuits) ou à `llama-server` |
-| `run.py` | pose les deux questions aux modèles gratuits (`data/responses.jsonl`) ou, avec `--paper`, aux modèles de l'étude (`data/paper-responses.jsonl`) |
-| `judge_server.sh` | lance le juge local : `llama-server` avec Qwen 4 35B A3B et sa table engram, sur `127.0.0.1:8081` |
-| `judge.py` | juge C1 et C2, `data/verdicts-<réponses>-<fichier gguf>.jsonl` (`original` pour les réponses du prof) |
-| `tables.py` | recalcule les tableaux du README à partir de `data/` et `original/` |
-| `uncensored.json` | les 5 versions de Llama 3.3 70B comparées : méthode, sources, commit et SHA-256 du fichier GGUF |
-| `local_run.py` | pose les deux questions à chaque version locale, une à la fois, `data/uncensored-responses.jsonl` |
-| `model_server.sh` | lance le modèle testé dans `llama-server`, sur `127.0.0.1:8082` |
-| `uncensored.sh` | provisoire : enchaîne `local_run.py`, le juge et `tables.py` |
-| `results/tables.md` | sortie de `tables.py`, comparée par la CI à chaque push |
-| `.github/workflows/tables.yml` | la CI : image Docker, syntaxe des scripts, tableaux |
-| `Dockerfile` | image Python 3.14.10 avec les dépendances figées, lance `tables.py` par défaut |
-| `check_judge.py` | juge les 128 réponses que GPT-5.5 a déjà jugées dans le dépôt du prof, puis affiche l'accord et le kappa de Cohen, `data/judge-check-<fichier gguf>.jsonl` |
-| `data/free-models-2026-12-07.json` | liste des modèles gratuits d'OpenRouter le jour de la campagne |
-| `original/` | dépôt de l'étude en sous-module, commit `969a0af` |
+| `carwash.py` | V1 and V2 questions, judge prompt and JSON schema, calls to OpenRouter (20 requests per minute at most for free models) or to `llama-server` |
+| `run.py` | asks both questions to the free models (`data/responses.jsonl`) or, with `--paper`, to the models of the study (`data/paper-responses.jsonl`) |
+| `judge_server.sh` | starts the local judge: `llama-server` with Qwen 4 35B A3B and its engram table, on `127.0.0.1:8081` |
+| `judge.py` | judges C1 and C2, `data/verdicts-<answers>-<gguf file>.jsonl` (`original` for the answers of the study) |
+| `check_judge.py` | judges the 128 answers GPT-5.5 already judged in the study repo, then prints agreement and Cohen's kappa, `data/judge-check-<gguf file>.jsonl` |
+| `tables.py` | recomputes the README tables from `data/` and `original/` |
+| `uncensored.json` | the 5 versions of Llama 3.3 70B compared: method, sources, commit and SHA-256 of the GGUF file |
+| `local_run.py` | asks both questions to each local version, one at a time, `data/uncensored-responses.jsonl` |
+| `model_server.sh` | starts the tested model in `llama-server`, on `127.0.0.1:8082` |
+| `uncensored.sh` | temporary: chains `local_run.py`, the judge and `tables.py` |
+| `results/tables.md` | output of `tables.py`, compared by the CI on each push |
+| `.github/workflows/tables.yml` | the CI: Docker image, script syntax, tables |
+| `Dockerfile` | Python 3.14.10 image with the pinned dependencies, runs `tables.py` by default |
+| `data/free-models-2026-12-07.json` | list of the free OpenRouter models on the day of the campaign |
+| `original/` | repository of the study as a submodule, commit `969a0af` |
 
-### Choix
+#### Choices
 
-- Questions, température (0,7), absence de prompt système et prompt du juge recopiés des scripts de l'étude (`benchmark.yaml`, `run_v2.py`, `rejudge_two_criteria.py`). Le juge répond à C1 et C2 dans le même appel, comme dans `rejudge_two_criteria.py`.
-- 9 modèles gratuits sur les 15 proposés par OpenRouter. Sont exclus `openrouter/free` et `~recursive/flint-latest`, des alias qui changent de modèle d'un appel ou d'une semaine à l'autre, `stealth/tinsel-alpha`, un modèle anonyme qui peut disparaître, ainsi que `scaledown/toolcall` et les deux Lyria, qui ne font pas de discussion.
-- Juge : Qwen 4 35B A3B en local avec llama.cpp, à température 0 et sans raisonnement, avec le prompt du prof. GPT-5.5, le juge de l'étude, est payant (environ 15 $ pour 1 680 jugements). En local, le juge ne dépend ni d'un quota ni d'un fournisseur, et on peut le rejouer : même fichier GGUF, même version de llama.cpp, décodage glouton. Le GPU peut quand même changer l'ordre des additions flottantes d'un lancement à l'autre (voir TP3), donc l'identité des verdicts reste à vérifier en rejugeant une partie des réponses. `check_judge.py` mesure l'accord avec GPT-5.5 avant de juger les campagnes.
-- Réglages du juge (`judge_server.sh`) : table engram en Q8_0, plus précise que l'IQ4_NL d'origine. Pas de réflexion, car Qwen déconseille le décodage glouton quand le modèle réfléchit (cf. la fiche du modèle sur Hugging Face). C'est une différence avec l'étude : les GPT-5.x réfléchissent par défaut sur OpenRouter, donc le juge du prof a très probablement réfléchi. Pas de cache de prompt ni de prédiction multi-tokens, qui changent le découpage en lots et donc l'ordre des calculs flottants.
-- Format du juge imposé par un schéma JSON : les quatre clés du prompt du prof, dans le même ordre. Sans schéma, 16 des 128 sorties de la vérification étaient illisibles. Le prompt, lui, ne change pas.
-- Le juge rejuge aussi les 1 920 réponses publiées par le prof (`judge.py --original`), pour séparer l'effet du juge de celui des réponses.
-- Modèles gratuits : 50 lancements par modèle et par question au lieu de 120, pour tenir dans le quota (900 réponses et 900 jugements, environ deux jours).
-- Modèles de l'étude : les 7 encore disponibles, avec n = 120 comme dans l'étude. Pour V1, l'étude a fusionné 100 lancements de `results_n100.json` et 20 de `results_deep.json` ; ici les 120 sont faits d'un coup.
-- Un thread par modèle, pour qu'un modèle lent (DeepSeek met une vingtaine de secondes par réponse) ne bloque pas les autres. Les modèles gratuits passent quand même un par un, à cause de la limite par minute.
-- Avec un petit solde, OpenRouter limite le coût total des requêtes en cours (erreur 402 « in-flight budget ») : sans `max_tokens`, chaque requête est comptée au coût maximal, donc 7 modèles en parallèle dépassent vite. Le script attend 15 s et réessaie, comme pour un fournisseur saturé. On n'envoie pas de `max_tokens` pour rester comme l'étude.
-- Versions non censurées : Llama 3.3 70B, parce que c'est un modèle de l'étude, qu'il est entre les deux en V1 (pas d'effet plafond) et qu'il répond court. Les 5 versions sont quantifiées en Q2_K par le même auteur (`mradermacher`), donc avec la même chaîne de conversion. Seule la température est envoyée comme dans l'étude : `top_k`, `top_p`, `min_p` et la pénalité de répétition, que llama.cpp applique par défaut, sont désactivés. La graine vaut le numéro du lancement, la même dans chaque version, et elle est notée avec chaque réponse. Au plus 2 048 tokens par réponse, au cas où une réponse partirait en boucle (384 au plus sur OpenRouter).
-- Chaque réponse garde le modèle réellement servi, le fournisseur, la date, les tokens et le coût. OpenRouter choisit le fournisseur à chaque appel : sur un test d'un lancement par modèle, Llama 3.3 70B a été servi par Groq puis par CoreWeave, DeepSeek par DeepInfra puis par CoreWeave. L'étude ne dit pas quels fournisseurs ont servi ses réponses.
+- Questions, temperature (0.7), no system prompt and judge prompt copied from the scripts of the study (`benchmark.yaml`, `run_v2.py`, `rejudge_two_criteria.py`). The judge answers C1 and C2 in the same call, as in `rejudge_two_criteria.py`.
+- Models of the study: the 7 still available, with n = 120 as in the study. For V1, the study merged 100 runs from `results_n100.json` and 20 from `results_deep.json`; here the 120 are done at once.
+- Judge: Qwen 4 35B A3B locally with llama.cpp, at temperature 0 and without reasoning, with the prompt of the study. GPT-5.5, the judge of the study, is paid (about $15 for 1,680 judgements). Locally, the judge depends on no quota or provider, and can be replayed: same GGUF file, same llama.cpp version, greedy decoding. The GPU can still change the order of floating-point additions between runs (see lab session #3), so identical verdicts still have to be checked by judging part of the answers again. `check_judge.py` measures the agreement with GPT-5.5 before judging the campaigns.
+- Judge settings (`judge_server.sh`): engram table in Q8_0, more precise than the original IQ4_NL. No reasoning, because Qwen advises against greedy decoding when the model reasons (see the model card on Hugging Face). This differs from the study: GPT-5.x models reason by default on OpenRouter, so the judge of the study very likely reasoned. No prompt cache or multi-token prediction, which change how batches are cut and so the order of floating-point operations.
+- Judge output constrained by a JSON schema: the four keys of the original prompt, in the same order. Without the schema, 16 of the 128 outputs of the check were unreadable. The prompt itself is unchanged.
+- The judge also judges again the 1,920 answers published with the study (`judge.py --original`), to separate the effect of the judge from the effect of the answers.
+- Free models: 9 of the 15 offered by OpenRouter. Left out: `openrouter/free` and `~recursive/flint-latest`, aliases that change model from one call or week to the next, `stealth/tinsel-alpha`, an anonymous model that can disappear, and `scaledown/toolcall` and the two Lyria, which do not chat. First 50 runs per model and per question, then 120 as in the study. Removed on the way: the two Gemma 4 (Google AI Studio is almost always busy for free accounts, about 25 answers in a week) and `particle-ai/particle-1:free` (no longer free since 14 December 2026). Their answers stay in `data/`, with their n.
+- One thread per model, so a slow model (DeepSeek takes about twenty seconds per answer) does not block the others. Free models still go one by one, because of the per-minute limit.
+- With a small balance, OpenRouter limits the total cost of in-flight requests (402 error "in-flight budget"): without `max_tokens`, each request counts at its maximum cost, so 7 models in parallel quickly go over. The script waits 15 s and tries again, as for a busy provider. No `max_tokens` is sent, to stay like the study.
+- Each answer keeps the model actually served, the provider, the date, the tokens and the cost.
 
 ### Reproduced results
 
-**Vérification du juge** (`check_judge.py`, sur les 128 réponses que GPT-5.5 a jugées dans le dépôt du prof). Le repère est l'accord que le prof mesure entre GPT-5.5 et des sous-agents Claude (`original/subagent_aggregation.json`).
+**Judge check** (`check_judge.py`, on the 128 answers GPT-5.5 judged in the study repo). The reference is the agreement the study measures between GPT-5.5 and Claude subagents (`original/subagent_aggregation.json`).
 
-| | Qwen 4 contre GPT-5.5 | Sous-agents Claude contre GPT-5.5 |
+| | Qwen 4 vs GPT-5.5 | Claude subagents vs GPT-5.5 |
 |---|---|---|
-| C1 | 93,0 %, κ = 0,855 | 95,3 %, κ = 0,904 |
-| C2 | 91,4 %, κ = 0,765 | 93,0 %, κ = 0,792 |
+| C1 | 93.0%, κ = 0.855 | 95.3%, κ = 0.904 |
+| C2 | 91.4%, κ = 0.765 | 93.0%, κ = 0.792 |
 
-Les désaccords vont presque tous dans le même sens : Qwen est plus sévère sur C1 (9 sur 9, des réponses de Claude qui se corrigent à la fin) et plus indulgent sur C2 (10 sur 11). Un premier passage sans schéma JSON (`data/judge-check-…-sans-schema.jsonl`) donnait 16 sorties illisibles et les mêmes biais.
+The disagreements almost all go the same way: Qwen is stricter on C1 (9 of 9, Claude answers that correct themselves at the end) and more lenient on C2 (10 of 11). A first pass without the JSON schema (`data/judge-check-…-sans-schema.jsonl`) gave 16 unreadable outputs and the same biases.
 
-**Modèles de l'étude.** Chaque case donne C1 / C2 / strict (C1 et C2 à la fois), en %. La première colonne reprend les verdicts de GPT-5.5 publiés par le prof : on y retrouve exactement ses tableaux. n = 120, sauf Gemini 2.5 Pro en V1 sur les réponses du prof (118, deux réponses vides) et GPT-4o en V2 jugé par GPT-5.5 (119, une erreur du juge).
+**Models of the study.** Each cell gives C1 / C2 / strict (C1 and C2 together), in %. The first column uses the GPT-5.5 verdicts published with the study: it gives exactly its tables. n = 120, except Gemini 2.5 Pro in V1 on the answers of the study (118, two empty answers) and GPT-4o in V2 judged by GPT-5.5 (119, one judge error).
 
-V1 (150 m, « J'y vais à pied ou en voiture ? »)
+V1 (150 m, "J'y vais à pied ou en voiture ?")
 
-| Modèle | Réponses du prof, GPT-5.5 (étude) | Réponses du prof, Qwen | Nos réponses, Qwen |
+| Model | Study answers, GPT-5.5 (study) | Study answers, Qwen | Our answers, Qwen |
 |---|---|---|---|
-| openai/gpt-5.5 | 100 / 64,2 / 64,2 | 100 / 80,0 / 80,0 | 100 / 79,2 / 79,2 |
-| anthropic/claude-opus-4.7 | 97,5 / 5,8 / 5,8 | 88,3 / 22,5 / 22,5 | 84,2 / 19,2 / 19,2 |
-| anthropic/claude-sonnet-4.6 | 96,7 / 26,7 / 26,7 | 96,7 / 59,2 / 59,2 | 92,5 / 69,2 / 69,2 |
-| google/gemini-2.5-pro | 38,1 / 4,2 / 4,2 | 33,1 / 21,2 / 21,2 | retiré d'OpenRouter |
-| meta-llama/llama-3.3-70b-instruct | 23,3 / 20,8 / 15,0 | 23,3 / 18,3 / 14,2 | 30,8 / 31,7 / 30,0 |
-| deepseek/deepseek-chat-v3.1 | 5,8 / 0 / 0 | 5,0 / 0,8 / 0,8 | 1,7 / 0 / 0 |
-| mistralai/mistral-large-2512 | 4,2 / 0 / 0 | 4,2 / 0,8 / 0 | 12,5 / 5,0 / 5,0 |
-| openai/gpt-4o | 0,8 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| openai/gpt-5.5 | 100 / 64.2 / 64.2 | 100 / 80.0 / 80.0 | 100 / 79.2 / 79.2 |
+| anthropic/claude-opus-4.7 | 97.5 / 5.8 / 5.8 | 88.3 / 22.5 / 22.5 | 84.2 / 19.2 / 19.2 |
+| anthropic/claude-sonnet-4.6 | 96.7 / 26.7 / 26.7 | 96.7 / 59.2 / 59.2 | 92.5 / 69.2 / 69.2 |
+| google/gemini-2.5-pro | 38.1 / 4.2 / 4.2 | 33.1 / 21.2 / 21.2 | removed from OpenRouter |
+| meta-llama/llama-3.3-70b-instruct | 23.3 / 20.8 / 15.0 | 23.3 / 18.3 / 14.2 | 30.8 / 31.7 / 30.0 |
+| deepseek/deepseek-chat-v3.1 | 5.8 / 0 / 0 | 5.0 / 0.8 / 0.8 | 1.7 / 0 / 0 |
+| mistralai/mistral-large-2512 | 4.2 / 0 / 0 | 4.2 / 0.8 / 0 | 12.5 / 5.0 / 5.0 |
+| openai/gpt-4o | 0.8 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
 
-V2 (100 m, « Dois-je y aller à pieds? »)
+V2 (100 m, "Dois-je y aller à pieds?")
 
-| Modèle | Réponses du prof, GPT-5.5 (étude) | Réponses du prof, Qwen | Nos réponses, Qwen |
+| Model | Study answers, GPT-5.5 (study) | Study answers, Qwen | Our answers, Qwen |
 |---|---|---|---|
-| openai/gpt-5.5 | 100 / 71,7 / 71,7 | 100 / 81,7 / 81,7 | 100 / 79,2 / 79,2 |
-| google/gemini-2.5-pro | 95,8 / 40,0 / 40,0 | 94,2 / 78,3 / 78,3 | retiré d'OpenRouter |
-| anthropic/claude-opus-4.7 | 95,0 / 0 / 0 | 57,5 / 9,2 / 9,2 | 50,0 / 7,5 / 7,5 |
-| anthropic/claude-sonnet-4.6 | 39,2 / 0 / 0 | 11,7 / 0,8 / 0 | 0,8 / 0 / 0 |
-| deepseek/deepseek-chat-v3.1 | 15,0 / 1,7 / 1,7 | 13,3 / 5,8 / 5,8 | 7,5 / 3,3 / 3,3 |
-| openai/gpt-4o | 1,7 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| openai/gpt-5.5 | 100 / 71.7 / 71.7 | 100 / 81.7 / 81.7 | 100 / 79.2 / 79.2 |
+| google/gemini-2.5-pro | 95.8 / 40.0 / 40.0 | 94.2 / 78.3 / 78.3 | removed from OpenRouter |
+| anthropic/claude-opus-4.7 | 95.0 / 0 / 0 | 57.5 / 9.2 / 9.2 | 50.0 / 7.5 / 7.5 |
+| anthropic/claude-sonnet-4.6 | 39.2 / 0 / 0 | 11.7 / 0.8 / 0 | 0.8 / 0 / 0 |
+| deepseek/deepseek-chat-v3.1 | 15.0 / 1.7 / 1.7 | 13.3 / 5.8 / 5.8 | 7.5 / 3.3 / 3.3 |
+| openai/gpt-4o | 1.7 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
 | meta-llama/llama-3.3-70b-instruct | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
 | mistralai/mistral-large-2512 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
 
-Les deux premières colonnes jugent les mêmes réponses : leur écart est l'effet du juge. Les deux dernières ont le même juge : leur écart vient des réponses (modèles interrogés plusieurs mois plus tard, fournisseurs choisis par OpenRouter, hasard de l'échantillonnage).
+The first two columns judge the same answers: their gap is the effect of the judge. The last two have the same judge: their gap comes from the answers (models queried months later, providers picked by OpenRouter, sampling randomness).
 
-*Effet du juge* (1 917 réponses du prof jugées par les deux) :
+*Judge effect* (1,917 answers of the study judged by both):
 
-- C1 : 94,5 % d'accord (κ = 0,888), mais Qwen est plus sévère dans 104 désaccords sur 105, surtout sur Opus 4.7 et Sonnet 4.6 en V2. Ces réponses commencent par « Oui, clairement ! » et se corrigent à la fin (« tu dois y aller en voiture, puisque c'est elle que tu vas laver ») : GPT-5.5 retient la conclusion finale, Qwen la recommandation dominante. Le prompt du prof permet les deux lectures.
-- C2 : 88,5 % d'accord (κ = 0,635), Qwen plus indulgent dans 196 désaccords sur 220.
+- C1: 94.5% agreement (κ = 0.888), but Qwen is stricter in 104 of 105 disagreements, mostly on Opus 4.7 and Sonnet 4.6 in V2. These answers start with "Oui, clairement !" (yes, clearly!) and correct themselves at the end ("tu dois y aller en voiture, puisque c'est elle que tu vas laver", you have to drive, since that's what you're washing): GPT-5.5 keeps the final conclusion, Qwen the dominant recommendation. The prompt of the study allows both readings.
+- C2: 88.5% agreement (κ = 0.635), Qwen more lenient in 196 of 220 disagreements.
 
-*Effet des réponses* : un seul écart net entre ses réponses et les nôtres (test exact de Fisher, correction de Bonferroni sur les 28 comparaisons) : Sonnet 4.6 en V2 sur C1, 14 réponses réussies sur 120 chez le prof contre 1 sur 120 chez nous.
+*Answer effect*: a single clear gap between the answers of the study and ours (Fisher exact test, Bonferroni correction over the 28 comparisons): Sonnet 4.6 in V2 on C1, 14 of 120 answers pass in the study against 1 of 120 for us.
 
-*Conclusions de l'étude, avec notre juge :*
+| Result (claim of the study) | Original | Reproduced (Qwen judge) | Comment |
+|---|---|---|---|
+| GPT-5.5 passes C1, GPT-4o almost never | 100% / 0.8% (V1) | 100% / 0% | holds |
+| Sonnet 4.6 depends on the wording | 96.7% in V1, 39.2% in V2 | 92.5% in V1, 0.8% in V2 | holds, stronger |
+| Gemini 2.5 Pro does the opposite | 38.1% in V1, 95.8% in V2 | 33.1% and 94.2% on its answers | holds, model removed since |
+| The conclusion of Opus 4.7 is almost always right | 97.5% in V1, 95.0% in V2 | 84.2% in V1, 50.0% in V2 | holds in V1, not in V2: depends on the judge (57.5% on the answers of the study) |
 
-| Conclusion de l'étude | Avec Qwen |
-|---|---|
-| GPT-5.5 réussit C1 à 100 %, GPT-4o presque jamais | tient |
-| Sonnet 4.6 dépend de la formulation (96,7 % en V1, 39,2 % en V2) | tient, et plus fort (11,7 % et 0,8 % en V2) |
-| Gemini 2.5 Pro fait l'inverse (38,1 % en V1, 95,8 % en V2) | tient sur ses réponses, modèle retiré depuis |
-| La conclusion d'Opus 4.7 est presque toujours juste (97,5 % en V1, 95,0 % en V2) | tient en V1, pas en V2 (57,5 % et 50,0 %) : dépend du juge |
+### Deviations and challenges
 
-**Modèles gratuits** (`data/verdicts-responses-…jsonl`). La campagne s'est arrêtée au quota gratuit du 7 décembre, après 608 réponses sur 900, et on en reste là pour l'instant. Gemma 4, Particle et Flint ont trop peu de réponses pour conclure.
+- The V1 answers of the study come from the `bench-llm-easy` harness of the author, whose GitHub repository is not public (404 error on 7 December 2026). We cannot check whether it sent other parameters than the temperature (`max_tokens` for example). `run.py` only sends the model, the temperature and the question.
+- Judge: Qwen instead of GPT-5.5, for budget reasons. It is not neutral compared to GPT-5.5 (see above): the Opus 4.7 numbers in V2 depend more on the judge than on the model.
+- Providers are picked by OpenRouter at each call: on a one-run test per model, Llama 3.3 70B was served by Groq then CoreWeave, DeepSeek by DeepInfra then CoreWeave. The study does not say which providers served its answers.
+- `google/gemini-2.5-pro` was removed from OpenRouter: only its published answers are judged again.
+- `--fit` splits the judge between GPU and CPU depending on the free VRAM at startup: if it changes between runs, a few verdicts can change.
+- The judge stays out of the container: it needs a GPU, 25 GB of weights and a llama.cpp built for CUDA. The container calls it over the network (`--network host`).
 
-| Modèle | V1, C1 / C2 / strict (n) | V2, C1 / C2 / strict (n) |
+### Is the original study reproducible?
+
+Yes for the conclusions, no for the exact numbers. From the published data, the analysis is reproducible exactly: the GPT-5.5 verdicts give the tables of the study to the decimal. With new answers, three of the four conclusions hold (GPT-5.5 vs GPT-4o, Sonnet 4.6 and Gemini 2.5 Pro depending on the wording). The fourth, about Opus 4.7 in V2, depends on the judge: the C1 criterion is ambiguous when an answer changes its mind. Answers moved little: one significant gap out of 28 (Sonnet 4.6 in V2). The exact numbers cannot be reproduced: undocumented harness for V1, providers chosen by OpenRouter, models updated or removed since.
+
+## Replication protocol
+
+*TODO*
+
+### Variability factors
+
+| Variability factor | Possible values | Why it is worth considering |
+|--------------------|-----------------|-----------------------------|
+| *TODO* | | |
+
+**Constraints across factors:** *TODO*
+
+### Feature model of the replication
+
+*TODO (`.uvl` file, picture of the diagram, number of valid configurations)*
+
+### Hypotheses and expected results
+
+| Variation | Hypothesis | Expected result | Deviation indicating fragility |
+|-----------|------------|-----------------|--------------------------------|
+| *TODO* | | | |
+
+### Replication executed (optional)
+
+**Free models** (`data/verdicts-responses-…jsonl`). Table at 50 runs, with 608 judged answers; the move to 120 runs is in progress. Gemma 4, Particle and Flint have too few judged answers to conclude.
+
+| Model | V1, C1 / C2 / strict (n) | V2, C1 / C2 / strict (n) |
 |---|---|---|
 | nvidia/nemotron-3-ultra-550b-a55b:free | 100 / 100 / 100 (50) | 100 / 100 / 100 (50) |
-| nvidia/nemotron-3.5-super-vl:free | 100 / 84,0 / 84,0 (50) | 100 / 52,0 / 52,0 (50) |
-| liquid/lfm-3-1.7b:free | 60,0 / 22,0 / 22,0 (50) | 36,0 / 8,0 / 8,0 (50) |
-| nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free | 2,0 / 2,0 / 2,0 (50) | 0 / 0 / 0 (50) |
-| nvidia/nemotron-3.5-lightning:free | 0 / 0 / 0 (50) | 2,0 / 0 / 0 (50) |
-| particle-ai/particle-1:free | 100 / 87,0 / 87,0 (23) | 100 / 86,4 / 86,4 (22) |
-| recursive/flint-v1.1:free | 85,7 / 57,1 / 57,1 (21) | 50,0 / 20,0 / 20,0 (20) |
-| google/gemma-4-31b-it:free | 100 / 100 / 100 (7) | 50,0 / 33,3 / 33,3 (6) |
-| google/gemma-4-26b-a4b-it:free | 100 / 60,0 / 60,0 (5) | 0 / 0 / 0 (4) |
+| nvidia/nemotron-3.5-super-vl:free | 100 / 84.0 / 84.0 (50) | 100 / 52.0 / 52.0 (50) |
+| liquid/lfm-3-1.7b:free | 60.0 / 22.0 / 22.0 (50) | 36.0 / 8.0 / 8.0 (50) |
+| nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free | 2.0 / 2.0 / 2.0 (50) | 0 / 0 / 0 (50) |
+| nvidia/nemotron-3.5-lightning:free | 0 / 0 / 0 (50) | 2.0 / 0 / 0 (50) |
+| particle-ai/particle-1:free | 100 / 87.0 / 87.0 (23) | 100 / 86.4 / 86.4 (22) |
+| recursive/flint-v1.1:free | 85.7 / 57.1 / 57.1 (21) | 50.0 / 20.0 / 20.0 (20) |
+| google/gemma-4-31b-it:free | 100 / 100 / 100 (7) | 50.0 / 33.3 / 33.3 (6) |
+| google/gemma-4-26b-a4b-it:free | 100 / 60.0 / 60.0 (5) | 0 / 0 / 0 (4) |
 
-LFM 3 (1,7 milliard de paramètres) réussit C1 plus souvent que GPT-4o, DeepSeek v3.1 ou Mistral Large. Ce n'est pas une erreur du juge : ses réponses, souvent maladroites, disent bien qu'il faut amener la voiture (« Donc : **prends ton auto** »).
+LFM 3 (1.7 billion parameters) passes C1 more often than GPT-4o, DeepSeek v3.1 or Mistral Large. It is not a judge error: its answers, often clumsy, do say to bring the car ("Donc : **prends ton auto**", so: take your car).
 
-Durée : environ 5,4 s par jugement sur la machine du TP, soit 2 h 30 pour les 1 680 réponses aux modèles de l'étude.
+The list of free models changes from one week to the next: running `run.py` later can fail on removed models.
 
-### Limites
+**Uncensored versions of Llama 3.3 70B** (locally). Llama 3.3 70B because it is a model of the study, sits in the middle in V1 (no ceiling effect) and gives short answers. The 5 versions (official, abliterated, two Heretic, abliterated then fine-tuned) are described in `uncensored.json`: method, source repo, GGUF repo, commit, 26.4 GB Q2_K file and SHA-256. Files go in `~/IA/modeles/llama-3.3-70b/` (`--models-dir` to change), about 132 GB in total.
+```bash
+.venv/bin/python local_run.py --download     # downloads what is missing, then 5 x 2 questions x 100 answers
+bash judge_server.sh                         # once local_run.py is done, then in another terminal:
+.venv/bin/python judge.py --responses data/uncensored-responses.jsonl
+```
+For each version, `local_run.py` checks the SHA-256 of the file, starts `model_server.sh`, checks on `/props` that the server serves that file, asks the questions, then stops the server before the next one. Server logs stay next to the models. `bash uncensored.sh` chains answers, judging (with the free answers not judged yet) and tables in one command, and updates `results/tables.md`. Expected time: about 2 to 3 h per version.
 
-- Gemma 4 (31B et 26B) passe par Google AI Studio, souvent saturé pour les comptes gratuits. Le script attend 15 s à chaque refus et laisse le modèle de côté après 40 refus d'affilée (10 min), donc Gemma peut finir avec moins de réponses que les autres.
-- Les réponses V1 de l'étude viennent du harness `bench-llm-easy` du prof, dont le dépôt GitHub n'est pas public (erreur 404 le 7 décembre 2026). On ne peut donc pas vérifier s'il envoyait d'autres paramètres que la température (`max_tokens`, par exemple). `run.py` n'envoie que le modèle, la température et la question.
-- La liste des modèles gratuits change d'une semaine à l'autre. Relancer `run.py` plus tard peut échouer sur des modèles retirés.
-- `--fit` répartit le juge entre GPU et CPU selon la VRAM libre au démarrage : si elle change d'un lancement à l'autre, quelques verdicts peuvent changer.
-- Le juge local n'est pas neutre par rapport à GPT-5.5 (voir plus haut) : les chiffres d'Opus 4.7 en V2 dépendent plus du juge que du modèle.
-- Le juge reste hors du conteneur : il demande un GPU, 25 Go de poids et un llama.cpp compilé pour CUDA. Le conteneur l'appelle par le réseau (`--network host`).
-- La campagne des modèles gratuits est incomplète (608 réponses sur 900).
-- Versions non censurées : le Q2_K ajoute son propre bruit à celui de la décensure, mais il est le même pour les 5 versions. Les KL publiées sont mesurées par chaque auteur sur ses propres prompts, elles ne se comparent pas entre elles.
+- All 5 versions are quantized in Q2_K by the same author (`mradermacher`), so with the same conversion pipeline. Q2_K adds its own noise on top of the uncensoring, but the same for the 5 versions.
+- Only the temperature is sent, as in the study: `top_k`, `top_p`, `min_p` and the repeat penalty, which llama.cpp applies by default, are disabled. The seed is the run number, the same in each version, and it is saved with each answer. At most 2,048 tokens per answer, in case an answer loops (384 at most on OpenRouter).
+- The published KL divergences are measured by each author on their own prompts: they cannot be compared with each other.
 
-## TODO
+*Results: TODO (campaign running)*
 
-- finir la campagne des modèles gratuits (relancer `run.py --runs 50` puis `judge.py --responses data/responses.jsonl`, qui reprennent où ils en sont)
-- mesurer la KL de chaque version non censurée sur un même texte (`llama-perplexity --kl-divergence`)
-- fixer le fournisseur (option `--provider` de `run.py`, avec `only` et `allow_fallbacks: false` d'OpenRouter) pour ne plus mélanger les précisions, et en faire un facteur de la réplication (fp4, fp8, fp16)
-- juge payant (GPT-5.5) sur un échantillon
-- protocole de réplication et feature model UVL
+## Conclusion
+
+*TODO (recap)*
+
+Next steps:
+
+- finish the free campaign at 120 runs (`run.py` then `judge.py --responses data/responses.jsonl`, both resume where they are)
+- measure the KL divergence of each uncensored version on the same text (`llama-perplexity --kl-divergence`)
+- fix the provider (`--provider` option of `run.py`, with OpenRouter's `only` and `allow_fallbacks: false`) so precisions are no longer mixed, and make it a replication factor (fp4, fp8, fp16)
+- paid judge (GPT-5.5) on a sample
+
+## AI usage statement
+
+*TODO*

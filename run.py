@@ -5,16 +5,15 @@ from carwash import OPENROUTER, QUESTIONS, chat, read_jsonl, run_groups
 
 # modèles gratuits d'openrouter au 7 décembre 2026 (copie de la liste dans data/free-models-2026-12-07.json).
 # on laisse de côté openrouter/free et ~recursive/flint-latest (des alias qui changent de modèle),
-# stealth/tinsel-alpha (anonyme, peut disparaître), scaledown/toolcall et lyria (pas de la discussion)
+# stealth/tinsel-alpha (anonyme, peut disparaître), scaledown/toolcall et lyria (pas de la discussion).
+# retirés ensuite : les deux gemma 4 (google ai studio presque toujours saturé, ~25 réponses en une semaine)
+# et particle-ai/particle-1:free (plus gratuit depuis le 14 décembre). leurs réponses restent dans data/
 FREE_MODELS = [
-    "google/gemma-4-26b-a4b-it:free",
-    "google/gemma-4-31b-it:free",
     "liquid/lfm-3-1.7b:free",
     "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
     "nvidia/nemotron-3-ultra-550b-a55b:free",
     "nvidia/nemotron-3.5-lightning:free",
     "nvidia/nemotron-3.5-super-vl:free",
-    "particle-ai/particle-1:free",
     "recursive/flint-v1.1:free",
 ]
 
@@ -31,7 +30,7 @@ PAPER_MODELS = [
 
 p = argparse.ArgumentParser(description="pose les questions v1 et v2 aux modèles, reprend là où ça s'est arrêté")
 p.add_argument("--paper", action="store_true", help="modèles de l'étude (payants) au lieu des modèles gratuits")
-p.add_argument("--runs", type=int, default=50, help="lancements par modèle et par question")
+p.add_argument("--runs", type=int, default=120, help="lancements par modèle et par question (120 dans l'étude)")
 p.add_argument("--models", nargs="+")
 p.add_argument("--out")
 p.add_argument("--url", default=OPENROUTER, help="openrouter, ou un serveur local compatible openai")
