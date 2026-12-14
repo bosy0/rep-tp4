@@ -89,7 +89,7 @@ Ce dépôt repose les mêmes questions, avec les mêmes réglages, aux 7 modèle
    bash judge_server.sh                         # une fois local_run.py fini, puis dans un autre terminal :
    .venv/bin/python judge.py --responses data/uncensored-responses.jsonl
    ```
-   Pour chaque version, `local_run.py` vérifie le SHA-256 du fichier, lance `model_server.sh`, vérifie sur `/props` que le serveur sert bien ce fichier, pose les questions, puis arrête le serveur avant de passer à la suivante. Les journaux du serveur restent à côté des modèles. `bash uncensored.sh` enchaîne réponses, jugement et tableaux en une commande, et met à jour `results/tables.md`.
+   Pour chaque version, `local_run.py` vérifie le SHA-256 du fichier, lance `model_server.sh`, vérifie sur `/props` que le serveur sert bien ce fichier, pose les questions, puis arrête le serveur avant de passer à la suivante. Les journaux du serveur restent à côté des modèles. `bash uncensored.sh` enchaîne réponses, jugement (avec les réponses gratuites pas encore jugées) et tableaux en une commande, et met à jour `results/tables.md`.
 
 7. **Automatisation**
 
