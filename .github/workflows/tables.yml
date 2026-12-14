@@ -1,0 +1,24 @@
+# vérifie à chaque push que les chiffres du readme se recalculent à partir de data/ et original/.
+# pas de run.py ni de juge ici : il faudrait la clé openrouter, un gpu et des dizaines de go de modèles
+name: tableaux
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  tables:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          submodules: true
+      - name: image docker
+        run: docker build -t laveauto .
+      - name: scripts
+        run: |
+          for f in *.sh; do bash -n "$f"; done
+          docker run --rm laveauto sh -c 'python -m py_compile *.py'
+          for s in run judge check_judge local_run tables; do docker run --rm laveauto python $s.py --help > /dev/null; done
+      - name: tableaux
+        run: |
+          docker run --rm laveauto > tables.md
+          diff -u results/tables.md tables.md

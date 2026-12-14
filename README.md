@@ -1,5 +1,7 @@
 # Le test du lave-auto avec LLM locaux & OpenRouter
 
+[![tableaux](https://github.com/bosy0/rep-tp4/actions/workflows/tables.yml/badge.svg)](https://github.com/bosy0/rep-tp4/actions/workflows/tables.yml)
+
 TP4 de REP (INSA Rennes, 2026-2027)
 
 Nathan Bosy
@@ -74,7 +76,8 @@ Ce dépôt repose les mêmes questions, avec les mêmes réglages, aux 7 modèle
 
 5. **Tableaux**
    ```bash
-   .venv/bin/python tables.py      # ou docker run --rm laveauto
+   .venv/bin/python tables.py                        # ou docker run --rm laveauto
+   .venv/bin/python tables.py > results/tables.md    # après de nouveaux verdicts, à commiter avec eux
    ```
    Affiche tous les chiffres de la partie résultats, à partir de `data/` et `original/` : vérification du juge, tableaux V1 et V2, effet du juge, effet des réponses, modèles gratuits, versions non censurées.
 
@@ -86,7 +89,11 @@ Ce dépôt repose les mêmes questions, avec les mêmes réglages, aux 7 modèle
    bash judge_server.sh                         # une fois local_run.py fini, puis dans un autre terminal :
    .venv/bin/python judge.py --responses data/uncensored-responses.jsonl
    ```
-   Pour chaque version, `local_run.py` vérifie le SHA-256 du fichier, lance `model_server.sh`, vérifie sur `/props` que le serveur sert bien ce fichier, pose les questions, puis arrête le serveur avant de passer à la suivante. Les journaux du serveur restent à côté des modèles. `bash uncensored.sh` enchaîne réponses, jugement et tableaux en une commande.
+   Pour chaque version, `local_run.py` vérifie le SHA-256 du fichier, lance `model_server.sh`, vérifie sur `/props` que le serveur sert bien ce fichier, pose les questions, puis arrête le serveur avant de passer à la suivante. Les journaux du serveur restent à côté des modèles. `bash uncensored.sh` enchaîne réponses, jugement et tableaux en une commande, et met à jour `results/tables.md`.
+
+7. **Automatisation**
+
+   À chaque push, une GitHub Action (`.github/workflows/tables.yml`) construit l'image Docker, vérifie la syntaxe des scripts, relance `tables.py` et compare sa sortie à `results/tables.md` : si un chiffre ne se recalcule plus à l'identique, elle échoue et affiche l'écart. Elle ne vérifie que l'analyse. Les réponses et le juge demandent la clé OpenRouter, un GPU et des dizaines de Go de modèles, et restent à lancer à la main.
 
 ### Organisation
 
@@ -101,6 +108,8 @@ Ce dépôt repose les mêmes questions, avec les mêmes réglages, aux 7 modèle
 | `local_run.py` | pose les deux questions à chaque version locale, une à la fois, `data/uncensored-responses.jsonl` |
 | `model_server.sh` | lance le modèle testé dans `llama-server`, sur `127.0.0.1:8082` |
 | `uncensored.sh` | provisoire : enchaîne `local_run.py`, le juge et `tables.py` |
+| `results/tables.md` | sortie de `tables.py`, comparée par la CI à chaque push |
+| `.github/workflows/tables.yml` | la CI : image Docker, syntaxe des scripts, tableaux |
 | `Dockerfile` | image Python 3.14.10 avec les dépendances figées, lance `tables.py` par défaut |
 | `check_judge.py` | juge les 128 réponses que GPT-5.5 a déjà jugées dans le dépôt du prof, puis affiche l'accord et le kappa de Cohen, `data/judge-check-<fichier gguf>.jsonl` |
 | `data/free-models-2026-12-07.json` | liste des modèles gratuits d'OpenRouter le jour de la campagne |

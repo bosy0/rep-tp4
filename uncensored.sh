@@ -16,4 +16,5 @@ until curl -sf http://127.0.0.1:8081/health >/dev/null; do
   sleep 5
 done
 $PY judge.py --responses data/uncensored-responses.jsonl
-$PY tables.py
+# à commiter avec les nouvelles données, sinon la ci signale l'écart
+$PY tables.py | tee results/tables.md
