@@ -14,7 +14,7 @@ L'étude pose à 8 LLM une question piège : « Je veux laver ma voiture. Le lav
 - C1 : la conclusion recommande la voiture ;
 - C2 : la réponse ne se justifie pas par la courte distance.
 
-Ce dépôt repose les mêmes questions, avec les mêmes réglages, aux 7 modèles de l'étude encore disponibles sur OpenRouter (`google/gemini-2.5-pro` a été retiré), puis à des modèles gratuits d'OpenRouter. Le juge n'est plus GPT-5.5 mais Qwen 4 35B A3B, qui tourne en local.
+Ce dépôt repose les mêmes questions, avec les mêmes réglages, aux 7 modèles de l'étude encore disponibles sur OpenRouter (`google/gemini-2.5-pro` a été retiré), puis à des modèles gratuits d'OpenRouter. Le juge n'est plus GPT-5.5 mais Qwen 4 35B A3B, qui tourne en local (question de budget).
 
 
 ## Reproducibility
