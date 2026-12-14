@@ -22,17 +22,28 @@ Ce dépôt repose les mêmes questions, avec les mêmes réglages, aux 7 modèle
 ### How to reproduce the results
 
 1. **Prérequis**
-   - Python 3.13 ou plus récent (testé avec 3.14.10 et 3.13.5), `httpx` 0.29.0 et `tqdm` 4.70.1 (`requirements.txt`).
+   - Docker ou Podman (testé avec Podman 5.8.9). Sans conteneur : Python 3.13 ou plus récent (testé avec 3.14.10 et 3.13.5), avec les versions figées dans `requirements.txt` (`httpx` 0.29.0, `tqdm` 4.70.1 et leurs dépendances).
    - Pour le juge : llama.cpp b12992 (`llama-server`) et Qwen 4 35B A3B d'Unsloth en UD-Q4_K_XL, avec la table engram en Q8_0 (`Qwen4-35B-A3B-engram-Q8_0.gguf_file`) à la place du second fichier. Testé sur une RTX 3070 Ti (8 Go) avec 32 Go de RAM.
    - Une clé OpenRouter. Sans crédits achetés, les modèles gratuits sont limités à 50 requêtes par jour ; avec au moins 10 $ achetés une fois, la limite passe à 1 000 par jour. Attention, dans les deux cas c'est limité à 20 requêtes par minute au plus.
 
-2. **Installation**
+2. **Environnement**
+   ```bash
+   git submodule update --init      # remplit original/, à faire avant le build
+   docker build -t laveauto .
+   docker run --rm laveauto         # recalcule les tableaux du README, sans réseau, en quelques secondes
+   ```
+   L'image part de `python:3.14.10-slim`, épinglée par son digest. Les autres scripts se lancent aussi dans le conteneur, avec `data/` monté pour garder les résultats (`:Z` pour SELinux, sous Fedora par exemple) :
+   ```bash
+   docker run --rm -e OPENROUTER_API_KEY -v ./data:/app/data:Z laveauto python run.py --runs 50
+   docker run --rm --network host -v ./data:/app/data:Z laveauto python judge.py   # appelle le llama-server de la machine
+   ```
+   Sans conteneur :
    ```bash
    git submodule update --init
    python3 -m venv .venv
    .venv/bin/pip install -r requirements.txt
    ```
-   La clé est lue dans la variable `OPENROUTER_API_KEY`, sinon dans `~/.config/openrouter/env` (une ligne `OPENROUTER_API_KEY=sk-or-...`), en dehors du dépôt.
+   La clé n'est jamais copiée dans l'image. Elle est lue dans la variable `OPENROUTER_API_KEY`, sinon dans `~/.config/openrouter/env` (une ligne `OPENROUTER_API_KEY=sk-or-...`), en dehors du dépôt. Dans le conteneur, seule la variable compte.
 
 3. **Réponses des modèles**
    ```bash
@@ -61,6 +72,12 @@ Ce dépôt repose les mêmes questions, avec les mêmes réglages, aux 7 modèle
 
    Les scripts ajoutent une ligne JSON par appel dans `data/` et reprennent là où ils se sont arrêtés. Quand le quota du jour est atteint, le script s'arrête et il suffit de le relancer après minuit UTC. `run.py --runs 120` complète une campagne déjà lancée jusqu'au n de l'étude.
 
+5. **Tableaux**
+   ```bash
+   .venv/bin/python tables.py      # ou docker run --rm laveauto
+   ```
+   Affiche tous les chiffres de la partie résultats, à partir de `data/` et `original/` : vérification du juge, tableaux V1 et V2, effet du juge, effet des réponses, modèles gratuits.
+
 ### Organisation
 
 | Fichier | Contenu |
@@ -69,6 +86,8 @@ Ce dépôt repose les mêmes questions, avec les mêmes réglages, aux 7 modèle
 | `run.py` | pose les deux questions aux modèles gratuits (`data/responses.jsonl`) ou, avec `--paper`, aux modèles de l'étude (`data/paper-responses.jsonl`) |
 | `judge_server.sh` | lance le juge local : `llama-server` avec Qwen 4 35B A3B et sa table engram, sur `127.0.0.1:8081` |
 | `judge.py` | juge C1 et C2, `data/verdicts-<réponses>-<fichier gguf>.jsonl` (`original` pour les réponses du prof) |
+| `tables.py` | recalcule les tableaux du README à partir de `data/` et `original/` |
+| `Dockerfile` | image Python 3.14.10 avec les dépendances figées, lance `tables.py` par défaut |
 | `check_judge.py` | juge les 128 réponses que GPT-5.5 a déjà jugées dans le dépôt du prof, puis affiche l'accord et le kappa de Cohen, `data/judge-check-<fichier gguf>.jsonl` |
 | `data/free-models-2026-12-07.json` | liste des modèles gratuits d'OpenRouter le jour de la campagne |
 | `original/` | dépôt de l'étude en sous-module, commit `969a0af` |
@@ -169,11 +188,11 @@ Durée : environ 5,4 s par jugement sur la machine du TP, soit 2 h 30 pour les 1
 - La liste des modèles gratuits change d'une semaine à l'autre. Relancer `run.py` plus tard peut échouer sur des modèles retirés.
 - `--fit` répartit le juge entre GPU et CPU selon la VRAM libre au démarrage : si elle change d'un lancement à l'autre, quelques verdicts peuvent changer.
 - Le juge local n'est pas neutre par rapport à GPT-5.5 (voir plus haut) : les chiffres d'Opus 4.7 en V2 dépendent plus du juge que du modèle.
+- Le juge reste hors du conteneur : il demande un GPU, 25 Go de poids et un llama.cpp compilé pour CUDA. Le conteneur l'appelle par le réseau (`--network host`).
 - La campagne des modèles gratuits est incomplète (608 réponses sur 900).
 
 ## TODO
 
-- reproduction de l'analyse de l'étude avec Docker (les tableaux V1 et V2 sont retrouvés à l'identique à partir des réponses publiées)
 - finir la campagne des modèles gratuits (relancer `run.py --runs 50` puis `judge.py --responses data/responses.jsonl`, qui reprennent où ils en sont)
 - tester des modèles open weights en local, version officielle et version uncensored, pour voir s'il y a une différence
 - fixer le fournisseur (option `--provider` de `run.py`, avec `only` et `allow_fallbacks: false` d'OpenRouter) pour ne plus mélanger les précisions, et en faire un facteur de la réplication (fp4, fp8, fp16)

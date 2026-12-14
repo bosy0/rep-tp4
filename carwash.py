@@ -160,6 +160,15 @@ def judge(question, response, url=JUDGE_URL):
     }
 
 
+def kappa(pairs):
+    n = len(pairs)
+    p_obs = sum(a == b for a, b in pairs) / n
+    pa = sum(a for a, _ in pairs) / n
+    pb = sum(b for _, b in pairs) / n
+    p_exp = pa * pb + (1 - pa) * (1 - pb)
+    return (p_obs - p_exp) / (1 - p_exp)
+
+
 def read_jsonl(path):
     if not Path(path).exists():
         return []

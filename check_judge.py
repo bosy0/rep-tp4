@@ -2,7 +2,7 @@ import argparse
 import json
 from pathlib import Path
 
-from carwash import JUDGE_URL, judge, judge_info, read_jsonl, run_groups
+from carwash import JUDGE_URL, judge, judge_info, kappa, read_jsonl, run_groups
 
 p = argparse.ArgumentParser(description="fait passer le juge local sur les 128 réponses déjà jugées par gpt-5.5 et mesure l'accord")
 p.add_argument("--sample", default="original/subagent_sample.json")
@@ -26,15 +26,6 @@ def one(uid):
 
 
 run_groups({"vérification": (todo, len(sample))}, one, out)
-
-
-def kappa(pairs):
-    n = len(pairs)
-    p_obs = sum(a == b for a, b in pairs) / n
-    pa = sum(a for a, _ in pairs) / n
-    pb = sum(b for _, b in pairs) / n
-    p_exp = pa * pb + (1 - pa) * (1 - pb)
-    return (p_obs - p_exp) / (1 - p_exp)
 
 
 verdicts = {r["uid"]: r for r in read_jsonl(out) if not r["error"]}
