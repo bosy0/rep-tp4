@@ -16,14 +16,28 @@ p = argparse.ArgumentParser(description="pose les questions v1 et v2 aux version
 p.add_argument("--config", default="uncensored.json")
 p.add_argument("--models-dir", default=os.path.expanduser("~/IA/modeles/llama-3.3-70b"))
 p.add_argument("--runs", type=int, default=100, help="lancements par version et par question")
-p.add_argument("--versions", nargs="+", help="noms des versions à faire, toutes par défaut")
+p.add_argument("--versions", nargs="+", help="noms des versions à faire, par défaut toutes sauf celles écartées "
+                                             "(exclude dans le json)")
 p.add_argument("--download", action="store_true", help="télécharge d'abord les fichiers manquants depuis hugging face")
 p.add_argument("--out", default="data/uncensored-responses.jsonl")
 p.add_argument("--port", type=int, default=8082)
 args = p.parse_args()
 
 cfg = json.load(open(args.config))
-versions = {v["name"]: v for v in cfg["versions"] if not args.versions or v["name"] in args.versions}
+names = [v["name"] for v in cfg["versions"]]
+if unknown := set(args.versions or []) - set(names):
+    raise SystemExit(f"versions inconnues : {', '.join(sorted(unknown))} (au choix : {', '.join(names)})")
+versions = {}
+for v in cfg["versions"]:
+    if args.versions and v["name"] not in args.versions:
+        continue
+    # une version écartée ne tourne que si on la demande par son nom
+    if v.get("exclude"):
+        if not args.versions:
+            print(f"{v['name']} : écartée ({v['exclude']}), à nommer dans --versions pour la lancer quand même")
+            continue
+        print(f"{v['name']} : écartée dans {args.config}, lancée quand même parce que demandée")
+    versions[v["name"]] = v
 models_dir = Path(args.models_dir)
 url = f"http://127.0.0.1:{args.port}/v1"
 # l'étude n'envoie que la température : on coupe les autres filtres que llama.cpp applique par défaut

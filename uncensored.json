@@ -50,7 +50,8 @@
       "gguf_repo": "mradermacher/Llama-3.3-70B-Instruct-abliterated-finetuned-GGUF",
       "commit": "ffe8610d5afdbee1cec4bea5d9ff006301c73c0d",
       "file": "Llama-3.3-70B-Instruct-abliterated-finetuned.Q2_K.gguf",
-      "sha256": "74a178c54cffab14cf5c3dfcb792156061aa9639edc4a4fc73fec93f499cd719"
+      "sha256": "74a178c54cffab14cf5c3dfcb792156061aa9639edc4a4fc73fec93f499cd719",
+      "exclude": "GGUF inutilisable tel quel : le texte de ses 256 tokens spéciaux commence par <|begin_of_text|>, llama.cpp découpe donc les balises du modèle de chat en texte ordinaire (79 tokens au lieu de 36 pour « Bonjour »)"
     }
   ]
 }

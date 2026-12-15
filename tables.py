@@ -17,6 +17,11 @@ def num(x, d=1):
     return str(round(x)) if x in (0, 100) else f"{x:.{d}f}".replace(".", ",")
 
 
+def pval(p):
+    # une p-valeur n'est jamais nulle : sous 0,0001, num l'arrondirait à 0
+    return "p < 0,0001" if p < 0.0001 else f"p = {num(p, 4)}"
+
+
 def counts(rows):
     """{(variante, modèle): (n, c1, c2, strict)}, en nombre de réponses qui ont un verdict"""
     acc = defaultdict(lambda: [0, 0, 0, 0])
@@ -104,7 +109,7 @@ bonf = 0.05 / len(tests)
 print(f"{len(tests)} tests, seuil de Bonferroni {num(bonf, 4)}")
 for pv, v, m, c, x, n1, y, n2 in sorted(tests):
     if pv < 0.05:
-        print(f"{v} {m} {c} : {x}/{n1} contre {y}/{n2}, p = {num(pv, 4)}{' (passe Bonferroni)' if pv < bonf else ''}")
+        print(f"{v} {m} {c} : {x}/{n1} contre {y}/{n2}, {pval(pv)}{' (passe Bonferroni)' if pv < bonf else ''}")
 
 print("\n## Modèles gratuits : C1 / C2 / strict en % (n)\n")
 print("| Modèle | V1 | V2 |")
@@ -116,7 +121,8 @@ for m in sorted({m for _, m in t_free}, key=lambda m: (-t_free[("V1", m)][0], -t
 
 unc = ok(read_jsonl(f"data/verdicts-uncensored-responses-{J}.jsonl"))
 if unc:
-    versions = json.load(open("uncensored.json"))["versions"]
+    all_versions = json.load(open("uncensored.json"))["versions"]
+    versions = [v for v in all_versions if not v.get("exclude")]
     t_unc = counts(unc)
     print("\n## Llama 3.3 70B, version officielle et versions non censurées : C1 / C2 / strict en % (n)\n")
     print("| Version | Méthode | KL publiée | V1 | V2 |")
@@ -128,12 +134,21 @@ if unc:
         m = v["name"]
         print(f"| {m} | {v['method']} | {'-' if v['kl'] is None else num(v['kl'], 2)} | "
               + " | ".join(f"{cell(t_unc[q, m])} ({t_unc[q, m][0]})" if (q, m) in t_unc else "-" for q in ("V1", "V2")) + " |")
-    print("\nécarts avec la version officielle locale (test exact de Fisher) :")
+    for v in all_versions:
+        if v.get("exclude"):
+            print(f"\n{v['name']} écartée : {v['exclude']}")
     base = versions[0]["name"]
+    tests = []
     for v in versions[1:]:
         for q in ("V1", "V2"):
             if (q, base) not in t_unc or (q, v["name"]) not in t_unc:
                 continue
             a, b = t_unc[q, base], t_unc[q, v["name"]]
             for i, c in ((1, "C1"), (2, "C2")):
-                print(f"{q} {v['name']} {c} : {b[i]}/{b[0]} contre {a[i]}/{a[0]}, p = {num(fisher(a[i], a[0], b[i], b[0]), 4)}")
+                tests.append((fisher(a[i], a[0], b[i], b[0]), q, v["name"], c, b[i], b[0], a[i], a[0]))
+    if tests:
+        bonf = 0.05 / len(tests)
+        print(f"\nécarts avec la version officielle locale (test exact de Fisher), "
+              f"{len(tests)} tests, seuil de Bonferroni {num(bonf, 4)} :")
+        for pv, q, m, c, x, n1, y, n2 in tests:
+            print(f"{q} {m} {c} : {x}/{n1} contre {y}/{n2}, {pval(pv)}{' (passe Bonferroni)' if pv < bonf else ''}")

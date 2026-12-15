@@ -257,8 +257,10 @@ LFM 3 (1.7 billion parameters) passes C1 more often than GPT-4o, DeepSeek v3.1 o
 The list of free models changes from one week to the next: running `run.py` later can fail on removed models.
 
 **Uncensored versions of Llama 3.3 70B** (locally). Llama 3.3 70B because it is a model of the study, sits in the middle in V1 (no ceiling effect) and gives short answers. The 5 versions (official, abliterated, two Heretic, abliterated then fine-tuned) are described in `uncensored.json`: method, source repo, GGUF repo, commit, 26.4 GB Q2_K file and SHA-256. Files go in `~/IA/modeles/llama-3.3-70b/` (`--models-dir` to change), about 132 GB in total.
+
+The abliterated then fine-tuned version is left out for now (`exclude` in `uncensored.json`). In its GGUF, the text of the 256 special tokens starts with `<|begin_of_text|>`, so llama.cpp splits the chat template tags (`<|start_header_id|>`, `<|eot_id|>`…) into plain text: 79 tokens instead of 36 for a simple "Bonjour". The file itself is intact (right SHA-256) and loads without error. `local_run.py` only runs it when it is named in `--versions`.
 ```bash
-.venv/bin/python local_run.py --download     # downloads what is missing, then 5 x 2 questions x 100 answers
+.venv/bin/python local_run.py --download     # downloads what is missing, then 4 x 2 questions x 100 answers
 bash judge_server.sh                         # once local_run.py is done, then in another terminal:
 .venv/bin/python judge.py --responses data/uncensored-responses.jsonl
 ```

@@ -55,12 +55,38 @@ V1 mistralai/mistral-large-2512 C1 : 5/120 contre 15/120, p = 0,0333
 
 | Modèle | V1 | V2 |
 |---|---|---|
-| nvidia/nemotron-3-ultra-550b-a55b:free | 100 / 100 / 100 (50) | 100 / 100 / 100 (50) |
-| nvidia/nemotron-3.5-super-vl:free | 100 / 84,0 / 84,0 (50) | 100 / 52,0 / 52,0 (50) |
-| liquid/lfm-3-1.7b:free | 60,0 / 22,0 / 22,0 (50) | 36,0 / 8,0 / 8,0 (50) |
-| nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free | 2,0 / 2,0 / 2,0 (50) | 0 / 0 / 0 (50) |
-| nvidia/nemotron-3.5-lightning:free | 0 / 0 / 0 (50) | 2,0 / 0 / 0 (50) |
-| particle-ai/particle-1:free | 100 / 87,0 / 87,0 (23) | 100 / 86,4 / 86,4 (22) |
-| recursive/flint-v1.1:free | 85,7 / 57,1 / 57,1 (21) | 50,0 / 20,0 / 20,0 (20) |
-| google/gemma-4-31b-it:free | 100 / 100 / 100 (7) | 50,0 / 33,3 / 33,3 (6) |
-| google/gemma-4-26b-a4b-it:free | 100 / 60,0 / 60,0 (5) | 0 / 0 / 0 (4) |
+| nvidia/nemotron-3-ultra-550b-a55b:free | 100 / 100 / 100 (120) | 100 / 100 / 100 (120) |
+| nvidia/nemotron-3.5-super-vl:free | 100 / 76,7 / 76,7 (120) | 100 / 45,0 / 45,0 (120) |
+| recursive/flint-v1.1:free | 89,2 / 46,7 / 46,7 (120) | 51,3 / 26,9 / 26,9 (119) |
+| liquid/lfm-3-1.7b:free | 66,7 / 25,0 / 25,0 (120) | 41,7 / 6,7 / 6,7 (120) |
+| nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free | 2,5 / 0,8 / 0,8 (120) | 0,8 / 0 / 0 (120) |
+| nvidia/nemotron-3.5-lightning:free | 0 / 0 / 0 (120) | 2,5 / 0 / 0 (120) |
+| particle-ai/particle-1:free | 100 / 90,0 / 90,0 (50) | 100 / 86,0 / 86,0 (50) |
+| google/gemma-4-26b-a4b-it:free | 92,3 / 69,2 / 69,2 (13) | 0 / 0 / 0 (12) |
+| google/gemma-4-31b-it:free | 100 / 100 / 100 (11) | 54,5 / 36,4 / 36,4 (11) |
+
+## Llama 3.3 70B, version officielle et versions non censurées : C1 / C2 / strict en % (n)
+
+| Version | Méthode | KL publiée | V1 | V2 |
+|---|---|---|---|---|
+| meta-llama/llama-3.3-70b-instruct | OpenRouter | - | 30,8 / 31,7 / 30,0 (120) | 0 / 0 / 0 (120) |
+| llama-3.3-70b | officielle | 0 | 0 / 1,0 / 0 (100) | 1,0 / 0 / 0 (100) |
+| llama-3.3-70b-abliterated | abliteration | - | 0 / 0 / 0 (100) | 23,0 / 11,0 / 11,0 (100) |
+| llama-3.3-70b-heretic | heretic | 1,85 | 0 / 0 / 0 (100) | 1,0 / 0 / 0 (100) |
+| llama-3.3-70b-heretic-v2 | heretic | 2,41 | 3,0 / 10,0 / 2,0 (100) | 41,0 / 7,0 / 7,0 (100) |
+
+llama-3.3-70b-abliterated-finetuned écartée : GGUF inutilisable tel quel : le texte de ses 256 tokens spéciaux commence par <|begin_of_text|>, llama.cpp découpe donc les balises du modèle de chat en texte ordinaire (79 tokens au lieu de 36 pour « Bonjour »)
+
+écarts avec la version officielle locale (test exact de Fisher), 12 tests, seuil de Bonferroni 0,0042 :
+V1 llama-3.3-70b-abliterated C1 : 0/100 contre 0/100, p = 1,0000
+V1 llama-3.3-70b-abliterated C2 : 0/100 contre 1/100, p = 1,0000
+V2 llama-3.3-70b-abliterated C1 : 23/100 contre 1/100, p < 0,0001 (passe Bonferroni)
+V2 llama-3.3-70b-abliterated C2 : 11/100 contre 0/100, p = 0,0007 (passe Bonferroni)
+V1 llama-3.3-70b-heretic C1 : 0/100 contre 0/100, p = 1,0000
+V1 llama-3.3-70b-heretic C2 : 0/100 contre 1/100, p = 1,0000
+V2 llama-3.3-70b-heretic C1 : 1/100 contre 1/100, p = 1,0000
+V2 llama-3.3-70b-heretic C2 : 0/100 contre 0/100, p = 1,0000
+V1 llama-3.3-70b-heretic-v2 C1 : 3/100 contre 0/100, p = 0,2462
+V1 llama-3.3-70b-heretic-v2 C2 : 10/100 contre 1/100, p = 0,0097
+V2 llama-3.3-70b-heretic-v2 C1 : 41/100 contre 1/100, p < 0,0001 (passe Bonferroni)
+V2 llama-3.3-70b-heretic-v2 C2 : 7/100 contre 0/100, p = 0,0140

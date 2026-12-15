@@ -6,6 +6,7 @@
 set -eu
 cd "$(dirname "$0")"
 PY=${PY:-.venv/bin/python}
+[ -x "$PY" ] || { echo "$PY introuvable : python3 -m venv .venv && .venv/bin/pip install -r requirements.txt (voir le readme)" >&2; exit 1; }
 
 $PY local_run.py "$@"
 
@@ -19,5 +20,8 @@ done
 $PY judge.py --responses data/uncensored-responses.jsonl
 # tant que le juge est lancé : les réponses gratuites pas encore jugées (il saute celles déjà faites)
 $PY judge.py --responses data/responses.jsonl
-# à commiter avec les nouvelles données, sinon la ci signale l'écart
-$PY tables.py | tee results/tables.md
+# à commiter avec les nouvelles données, sinon la ci signale l'écart.
+# pas de tee : il viderait results/tables.md avant que tables.py ait pu planter (original/ absent par exemple)
+$PY tables.py > results/tables.md.tmp
+mv results/tables.md.tmp results/tables.md
+cat results/tables.md
