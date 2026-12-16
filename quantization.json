@@ -1,6 +1,18 @@
 {
   "base": "meta-llama/Llama-3.3-70B-Instruct",
   "description": "Quantization factor: the official version in imatrix (i1) quantizations by mradermacher, same repo and commit. The static Q2_K is in uncensored.json (version llama-3.3-70b). i1-IQ3_M is the largest file that fits in 32 GB of RAM + 8 GB of VRAM. fp8 and fp16 come from OpenRouter with a fixed provider (run.py --provider).",
+  "params": 70553706496,
+  "openrouter": {
+    "model": "meta-llama/llama-3.3-70b-instruct",
+    "runs": 120,
+    "providers": {
+      "coreweave/fp16": "fp16",
+      "deepinfra/turbo": "fp8",
+      "parasail/fp8": "fp8",
+      "akashml/fp8": "fp8",
+      "cloudflare/fp8": "fp8"
+    }
+  },
   "versions": [
     {
       "name": "llama-3.3-70b-i1-iq3xxs",

@@ -152,3 +152,65 @@ if unc:
               f"{len(tests)} tests, seuil de Bonferroni {num(bonf, 4)} :")
         for pv, q, m, c, x, n1, y, n2 in tests:
             print(f"{q} {m} {c} : {x}/{n1} contre {y}/{n2}, {pval(pv)}{' (passe Bonferroni)' if pv < bonf else ''}")
+
+quant = ok(read_jsonl(f"data/verdicts-quantization-responses-{J}.jsonl"))
+if quant and unc:
+    qc = json.load(open("quantization.json"))
+    orq = qc["openrouter"]
+    t_q = counts(quant)
+    # clé, nom court, quantification, bits par poids, {question: (n, c1, c2, strict)}
+    rows = []
+    for v in versions[:1] + qc["versions"]:
+        t = t_unc if v in versions else t_q
+        # Llama-3.3-70B-Instruct.i1-IQ3_M.gguf -> i1-IQ3_M ; sans i1- (imatrix), la quantification est statique
+        quant_name = v["file"].split(".")[-2]
+        quant_name += "" if quant_name.startswith("i1-") else " statique"
+        rows.append((v["name"], quant_name, num(v["size"] * 8 / qc["params"], 1),
+                     {q: t.get((q, v["name"])) for q in ("V1", "V2")}))
+    prov = {tag: counts(ok(read_jsonl(f"data/verdicts-provider-{tag.replace('/', '-')}-responses-{J}.jsonl")))
+            for tag in orq["providers"]}
+    fp8 = [tag for tag, prec in orq["providers"].items() if prec == "fp8"]
+    for tag in fp8:
+        rows.append((tag, "fp8", "8", {q: prov[tag].get((q, orq["model"])) for q in ("V1", "V2")}))
+    pooled = {}
+    for q in ("V1", "V2"):
+        seen = [prov[tag][q, orq["model"]] for tag in fp8 if (q, orq["model"]) in prov[tag]]
+        pooled[q] = [sum(x) for x in zip(*seen)] if seen else None
+    rows.append(("fp8", f"fp8, les {len(fp8)} fournisseurs ensemble", "8", pooled))
+    for tag, prec in orq["providers"].items():
+        if prec == "fp16":
+            rows.append((tag, "fp16", "16", {q: prov[tag].get((q, orq["model"])) for q in ("V1", "V2")}))
+    rows.append(("openrouter", "fp8 ou fp16, au choix d'OpenRouter", "8 ou 16",
+                 {q: t_ours.get((q, orq["model"])) for q in ("V1", "V2")}))
+
+    print("\n## Llama 3.3 70B officielle, facteur quantification : C1 / C2 / strict en % (n)\n")
+    print("| Version ou fournisseur | Quantification | Bits par poids | V1 | V2 |")
+    print("|---|---|---|---|---|")
+    for key, quant_name, b, t in rows:
+        print(f"| {key} | {quant_name} | {b} | " + " | ".join(f"{cell(t[q])} ({t[q][0]})" if t[q] else "-"
+                                                          for q in ("V1", "V2")) + " |")
+
+    # fixés le 15/12, avant les réponses de l'i1-IQ3_M et d'OpenRouter : chaque marche de l'échelle, sur C1 et strict
+    planned = [("llama-3.3-70b-i1-iq3m", "llama-3.3-70b-i1-iq3xxs"), ("llama-3.3-70b-i1-iq3m", "llama-3.3-70b"),
+               ("fp8", "llama-3.3-70b-i1-iq3m"), ("coreweave/fp16", "fp8")]
+    by_key = {key: (quant_name, t) for key, quant_name, _, t in rows}
+    nb = len(planned) * 2 * 2
+    bonf = 0.05 / nb
+    print(f"\ncomparaisons prévues avant les résultats (test exact de Fisher), {nb} tests, seuil de Bonferroni {num(bonf, 4)} :")
+    for a, b in planned:
+        for q in ("V1", "V2"):
+            (na, ta), (nb_, tb) = by_key[a], by_key[b]
+            for i, c in ((1, "C1"), (3, "strict")):
+                if not ta[q] or not tb[q]:
+                    print(f"{q} {na} contre {nb_} {c} : en attente des réponses")
+                    continue
+                pv = fisher(ta[q][i], ta[q][0], tb[q][i], tb[q][0])
+                print(f"{q} {na} contre {nb_} {c} : {ta[q][i]}/{ta[q][0]} contre {tb[q][i]}/{tb[q][0]}, "
+                      f"{pval(pv)}{' (passe Bonferroni)' if pv < bonf else ''}")
+    for q in ("V1", "V2"):
+        seen = [(tag, prov[tag][q, orq["model"]]) for tag in fp8 if (q, orq["model"]) in prov[tag]]
+        if len(seen) >= 2:
+            hi = max(seen, key=lambda x: x[1][1] / x[1][0])
+            lo = min(seen, key=lambda x: x[1][1] / x[1][0])
+            print(f"écart entre fournisseurs fp8, choisis après coup (hors Bonferroni) : {q} C1 {hi[0]} {hi[1][1]}/{hi[1][0]} "
+                  f"contre {lo[0]} {lo[1][1]}/{lo[1][0]}, {pval(fisher(hi[1][1], hi[1][0], lo[1][1], lo[1][0]))}")
