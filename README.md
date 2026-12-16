@@ -272,6 +272,23 @@ For each version, `local_run.py` checks the SHA-256 of the file, starts `model_s
 
 *Results: TODO (campaign running)*
 
+**Quantization of Llama 3.3 70B** (locally and on OpenRouter). The same official model at increasing precision:
+- static Q2_K, the official version of `uncensored.json`, at 3.0 bits per weight;
+- imatrix i1-IQ3_XXS (3.1) and i1-IQ3_M (3.6), both from `mradermacher` with the same repo and commit (`quantization.json`);
+- fp8 and fp16 on OpenRouter, with a fixed provider.
+
+i1-IQ3_M is the largest file that fits in 32 GB of RAM plus 8 GB of VRAM. Bits per weight = file size × 8 / 70,553,706,496 parameters.
+```bash
+.venv/bin/python local_run.py --config quantization.json --out data/quantization-responses.jsonl --download
+bash quantization.sh       # OpenRouter: the 5 providers in parallel, 2 questions x 120 answers each, about $0.15
+bash judge_server.sh       # then in another terminal, on each answer file:
+.venv/bin/python judge.py --responses data/quantization-responses.jsonl
+.venv/bin/python judge.py --responses data/provider-coreweave-fp16-responses.jsonl   # and the 4 fp8 files
+```
+- `run.py --provider` sends `{"provider": {"only": [...], "allow_fallbacks": false}}`. If the provider is unavailable, the answer is an error, never another provider's answer. An answer served by another provider is also saved as an error and asked again at the next run.
+- Only CoreWeave serves fp16. The 4 fp8 providers (DeepInfra, Parasail, AkashML, Cloudflare) are pooled for the tests, because picking one after seeing its results would bias the comparison.
+- The tested pairs were fixed on 15 December, before the i1-IQ3_M and OpenRouter answers. They are the steps of the scale, on C1 and strict: 16 tests, Bonferroni threshold 0.0031.
+
 ## Conclusion
 
 *TODO (recap)*
