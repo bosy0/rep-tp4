@@ -1,0 +1,127 @@
+features
+	Replication {abstract}
+		mandatory
+			Prompt {abstract}
+				mandatory
+					Problem {abstract}
+						alternative
+							CarWash
+							Tyres
+							Bike
+							Fuel
+					Distance {abstract}
+						alternative
+							"50 m"
+							"100 m"
+							"150 m"
+							"1 km"
+							"5 km"
+					Form {abstract}
+						alternative
+							OpenChoice
+								mandatory
+									Order {abstract}
+										alternative
+											WalkFirst
+											CarFirst
+							YesNo
+					Wording {abstract}
+						alternative
+							LaveAuto
+							CentreDeLavage
+					Address {abstract}
+						alternative
+							Tu
+							Vous
+					Language {abstract}
+						alternative
+							French
+							English
+				optional
+					Typo
+					Hint {abstract}
+						alternative
+							ThinkWell
+							StepByStep
+			Context {abstract}
+				optional
+					SystemPrompt
+					FollowUp
+			Model {abstract}
+				mandatory
+					Name {abstract}
+						alternative
+							GPT55
+							GPT4o
+							Opus47
+							Sonnet46
+							Llama33
+							DeepSeekV31
+							MistralLarge
+					Serving {abstract}
+						alternative
+							OpenRouterAuto
+							FixedProvider
+								mandatory
+									Precision {abstract}
+										alternative
+											fp8
+											fp16
+							Local
+								mandatory
+									Quantization {abstract}
+										alternative
+											Q2_K
+											IQ3_XXS
+											IQ3_M
+									Uncensoring {abstract}
+										alternative
+											Official
+											Abliterated
+											Heretic
+											HereticV2
+									Seed {abstract}
+										alternative
+											FixedSeed
+											RandomSeed
+					Reasoning {abstract}
+						alternative
+							Off
+							Low
+							High
+					Temperature {abstract}
+						alternative
+							T0
+							T07
+							T1
+					MaxTokens {abstract}
+						alternative
+							NoLimit
+							M512
+							M2048
+			Judge {abstract}
+				mandatory
+					JudgeModel {abstract}
+						alternative
+							JudgeGPT55
+							JudgeQwen4
+							JudgeMajority
+							Human
+					C1Definition {abstract}
+						alternative
+							FinalConclusion
+							FirstRecommendation
+				optional
+					JudgeReasoning
+			Runs {abstract}
+				alternative
+					N50
+					N120
+					N300
+
+constraints
+	Local => Llama33    // the only model of the study that fits on one machine
+	FixedProvider => Llama33 | DeepSeekV31    // open weights, served by several providers
+	Low | High => GPT55 | Opus47 | Sonnet46 | DeepSeekV31    // models with a reasoning mode
+	High => !M512    // reasoning tokens count in the limit, the answer can come out empty
+	Human => N50 & !JudgeReasoning    // hand annotation: a small sample only
