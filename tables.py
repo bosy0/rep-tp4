@@ -213,5 +213,8 @@ if quant and unc:
         if len(seen) >= 2:
             hi = max(seen, key=lambda x: x[1][1] / x[1][0])
             lo = min(seen, key=lambda x: x[1][1] / x[1][0])
+            # tous au même taux (0 % en V2 par exemple) : pas d'écart à montrer
+            if hi[1][1] / hi[1][0] == lo[1][1] / lo[1][0]:
+                continue
             print(f"écart entre fournisseurs fp8, choisis après coup (hors Bonferroni) : {q} C1 {hi[0]} {hi[1][1]}/{hi[1][0]} "
                   f"contre {lo[0]} {lo[1][1]}/{lo[1][0]}, {pval(fisher(hi[1][1], hi[1][0], lo[1][1], lo[1][0]))}")

@@ -310,10 +310,16 @@ C1 / C2 / strict in %:
 | llama-3.3-70b | static Q2_K | 3.0 | 0 / 1.0 / 0 (100) | 1.0 / 0 / 0 (100) |
 | llama-3.3-70b-i1-iq3xxs | i1-IQ3_XXS | 3.1 | 24.0 / 18.0 / 17.0 (100) | 0 / 0 / 0 (100) |
 | llama-3.3-70b-i1-iq3m | i1-IQ3_M | 3.6 | 21.0 / 20.0 / 20.0 (100) | 0 / 0 / 0 (100) |
+| deepinfra/turbo | fp8 | 8 | 40.8 / 46.7 / 38.3 (120) | 0 / 0 / 0 (120) |
+| parasail/fp8 | fp8 | 8 | 13.3 / 16.7 / 12.5 (120) | 0 / 0 / 0 (120) |
+| cloudflare/fp8 | fp8 | 8 | 13.3 / 10.8 / 10.8 (120) | 0 / 0 / 0 (120) |
+| fp8 | fp8, providers pooled | 8 | 22.5 / 24.7 / 20.6 (360) | 0 / 0 / 0 (360) |
+| coreweave/fp16 | fp16 | 16 | 20.8 / 25.8 / 20.8 (120) | 0 / 0 / 0 (120) |
 | OpenRouter | fp8 or fp16, picked by OpenRouter | 8 or 16 | 30.8 / 31.7 / 30.0 (120) | 0 / 0 / 0 (120) |
 
 - Q2_K breaks V1: 0% against 21% in i1-IQ3_M, p < 0.0001 on C1 and strict. Between i1-IQ3_XXS and i1-IQ3_M, no difference (p = 0.74 on C1). In V2, every version is at the floor.
-- The answers of the fixed fp8 and fp16 providers are collected (240 per provider), their judging is pending.
+- Above 3 bits, precision changes nothing: 21.0% in i1-IQ3_M, 22.5% in fp8 (p = 0.79), 20.8% in fp16 (p = 0.80 against fp8).
+- The provider weighs more than the precision. Among the fp8 providers, DeepInfra passes C1 in 40.8% of V1 answers, Parasail and Cloudflare in 13.3% (p < 0.0001). This pair was picked after seeing the results, so it is outside Bonferroni, but the gap is large. OpenRouter only says fp8 for these endpoints: what differs at DeepInfra (`turbo`) is unknown. When OpenRouter picks the provider, as in the study, the result depends on this mix.
 
 ## Conclusion
 
@@ -321,7 +327,7 @@ C1 / C2 / strict in %:
 
 Next steps:
 
-- judge the fp8 and fp16 answers of the quantization factor
+- find what differs at DeepInfra `turbo`: ask again on another day, and with temperature 0
 - run the uncensored versions in i1-IQ3_M rather than Q2_K, to start from a base that is not at the floor in V1
 - fix the tokenizer of the abliterated then fine-tuned GGUF, to add it back
 - measure the KL divergence of each uncensored version on the same text (`llama-perplexity --kl-divergence`)
