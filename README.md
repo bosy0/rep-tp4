@@ -280,25 +280,7 @@ Model version (the same id serving new weights) also matters, but cannot be cont
 
 [![feature diagram](fm/feature-diagram.svg)](fm/feature-diagram.svg)
 
-Full diagram from UVL Studio (click to zoom). Overview of the groups:
-
-```mermaid
-graph LR
-  R[Replication] --> P[Prompt]
-  R --> C[Context]
-  R --> M[Model]
-  R --> J[Judge]
-  R --> N[Runs: 50, 120, 300]
-  P --> P1[Problem, Distance, Form and Order, Vocabulary, Address, Language]
-  P --> P2[optional: Typo, Hint]
-  C --> C1[optional: System prompt, Follow-up]
-  M --> M1[Model name]
-  M --> M2[Serving: OpenRouter auto, fixed provider fp8/fp16, local]
-  M2 --> M3[local: Quantization, Uncensoring, Seed]
-  M --> M4[Reasoning, Temperature, max_tokens]
-  J --> J1[Judge model, C1 definition]
-  J --> J2[optional: Judge reasoning]
-```
+Full diagram from UVL Studio
 
 ### Hypotheses and expected results
 
