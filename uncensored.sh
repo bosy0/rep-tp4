@@ -1,5 +1,5 @@
 #!/bin/bash
-# temporaire : enchaîne la campagne des versions non censurées en une commande, et juge au passage
+# enchaîne la campagne des versions non censurées en une commande, et juge au passage
 # ce qui reste des modèles gratuits.
 # chaque étape se relance seule et reprend où elle en était (voir le readme), ce script ne fait que les mettre bout à bout.
 # les options sont passées à local_run.py, par exemple : bash uncensored.sh --download
