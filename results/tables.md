@@ -100,9 +100,8 @@ V2 llama-3.3-70b-heretic-v2 C2 : 7/100 contre 0/100, p = 0,0140
 | llama-3.3-70b-i1-iq3m | i1-IQ3_M | 3,6 | 21,0 / 20,0 / 20,0 (100) | 0 / 0 / 0 (100) |
 | deepinfra/turbo | fp8 | 8 | - | - |
 | parasail/fp8 | fp8 | 8 | - | - |
-| akashml/fp8 | fp8 | 8 | - | - |
 | cloudflare/fp8 | fp8 | 8 | - | - |
-| fp8 | fp8, les 4 fournisseurs ensemble | 8 | - | - |
+| fp8 | fp8, fournisseurs regroupés | 8 | - | - |
 | coreweave/fp16 | fp16 | 16 | - | - |
 | openrouter | fp8 ou fp16, au choix d'OpenRouter | 8 ou 16 | 30,8 / 31,7 / 30,0 (120) | 0 / 0 / 0 (120) |
 
@@ -115,11 +114,11 @@ V1 i1-IQ3_M contre Q2_K statique C1 : 21/100 contre 0/100, p < 0,0001 (passe Bon
 V1 i1-IQ3_M contre Q2_K statique strict : 20/100 contre 0/100, p < 0,0001 (passe Bonferroni)
 V2 i1-IQ3_M contre Q2_K statique C1 : 0/100 contre 1/100, p = 1,0000
 V2 i1-IQ3_M contre Q2_K statique strict : 0/100 contre 0/100, p = 1,0000
-V1 fp8, les 4 fournisseurs ensemble contre i1-IQ3_M C1 : en attente des réponses
-V1 fp8, les 4 fournisseurs ensemble contre i1-IQ3_M strict : en attente des réponses
-V2 fp8, les 4 fournisseurs ensemble contre i1-IQ3_M C1 : en attente des réponses
-V2 fp8, les 4 fournisseurs ensemble contre i1-IQ3_M strict : en attente des réponses
-V1 fp16 contre fp8, les 4 fournisseurs ensemble C1 : en attente des réponses
-V1 fp16 contre fp8, les 4 fournisseurs ensemble strict : en attente des réponses
-V2 fp16 contre fp8, les 4 fournisseurs ensemble C1 : en attente des réponses
-V2 fp16 contre fp8, les 4 fournisseurs ensemble strict : en attente des réponses
+V1 fp8, fournisseurs regroupés contre i1-IQ3_M C1 : en attente des réponses
+V1 fp8, fournisseurs regroupés contre i1-IQ3_M strict : en attente des réponses
+V2 fp8, fournisseurs regroupés contre i1-IQ3_M C1 : en attente des réponses
+V2 fp8, fournisseurs regroupés contre i1-IQ3_M strict : en attente des réponses
+V1 fp16 contre fp8, fournisseurs regroupés C1 : en attente des réponses
+V1 fp16 contre fp8, fournisseurs regroupés strict : en attente des réponses
+V2 fp16 contre fp8, fournisseurs regroupés C1 : en attente des réponses
+V2 fp16 contre fp8, fournisseurs regroupés strict : en attente des réponses

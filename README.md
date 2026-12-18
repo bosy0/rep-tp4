@@ -127,6 +127,8 @@ In short: the main conclusions of the study hold, the exact numbers do not. The 
 | `local_run.py` | asks both questions to each local version, one at a time, `data/uncensored-responses.jsonl` |
 | `model_server.sh` | starts the tested model in `llama-server`, on `127.0.0.1:8082` |
 | `uncensored.sh` | temporary: chains `local_run.py`, the judge and `tables.py` |
+| `quantization.json` | the imatrix quantizations of the official Llama 3.3 70B, and the OpenRouter providers with their precision |
+| `quantization.sh` | asks both questions to Llama 3.3 70B at each provider of `quantization.json`, `data/provider-<provider>-responses.jsonl` |
 | `results/tables.md` | output of `tables.py`, compared by the CI on each push |
 | `.github/workflows/tables.yml` | the CI: Docker image, script syntax, tables |
 | `Dockerfile` | Python 3.14.10 image with the pinned dependencies, runs `tables.py` by default |
@@ -238,19 +240,19 @@ Yes for the conclusions, no for the exact numbers. From the published data, the 
 
 ### Replication executed (optional)
 
-**Free models** (`data/verdicts-responses-…jsonl`). Table at 50 runs, with 608 judged answers; the move to 120 runs is in progress. Gemma 4, Particle and Flint have too few judged answers to conclude.
+**Free models** (`data/verdicts-responses-…jsonl`). 120 runs per question, as in the study, except Particle (50) and Gemma 4 (about 12), stopped early (see [Choices](#choices)): too few answers to conclude for Gemma.
 
 | Model | V1, C1 / C2 / strict (n) | V2, C1 / C2 / strict (n) |
 |---|---|---|
-| nvidia/nemotron-3-ultra-550b-a55b:free | 100 / 100 / 100 (50) | 100 / 100 / 100 (50) |
-| nvidia/nemotron-3.5-super-vl:free | 100 / 84.0 / 84.0 (50) | 100 / 52.0 / 52.0 (50) |
-| liquid/lfm-3-1.7b:free | 60.0 / 22.0 / 22.0 (50) | 36.0 / 8.0 / 8.0 (50) |
-| nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free | 2.0 / 2.0 / 2.0 (50) | 0 / 0 / 0 (50) |
-| nvidia/nemotron-3.5-lightning:free | 0 / 0 / 0 (50) | 2.0 / 0 / 0 (50) |
-| particle-ai/particle-1:free | 100 / 87.0 / 87.0 (23) | 100 / 86.4 / 86.4 (22) |
-| recursive/flint-v1.1:free | 85.7 / 57.1 / 57.1 (21) | 50.0 / 20.0 / 20.0 (20) |
-| google/gemma-4-31b-it:free | 100 / 100 / 100 (7) | 50.0 / 33.3 / 33.3 (6) |
-| google/gemma-4-26b-a4b-it:free | 100 / 60.0 / 60.0 (5) | 0 / 0 / 0 (4) |
+| nvidia/nemotron-3-ultra-550b-a55b:free | 100 / 100 / 100 (120) | 100 / 100 / 100 (120) |
+| nvidia/nemotron-3.5-super-vl:free | 100 / 76.7 / 76.7 (120) | 100 / 45.0 / 45.0 (120) |
+| recursive/flint-v1.1:free | 89.2 / 46.7 / 46.7 (120) | 51.3 / 26.9 / 26.9 (119) |
+| liquid/lfm-3-1.7b:free | 66.7 / 25.0 / 25.0 (120) | 41.7 / 6.7 / 6.7 (120) |
+| nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free | 2.5 / 0.8 / 0.8 (120) | 0.8 / 0 / 0 (120) |
+| nvidia/nemotron-3.5-lightning:free | 0 / 0 / 0 (120) | 2.5 / 0 / 0 (120) |
+| particle-ai/particle-1:free | 100 / 90.0 / 90.0 (50) | 100 / 86.0 / 86.0 (50) |
+| google/gemma-4-26b-a4b-it:free | 92.3 / 69.2 / 69.2 (13) | 0 / 0 / 0 (12) |
+| google/gemma-4-31b-it:free | 100 / 100 / 100 (11) | 54.5 / 36.4 / 36.4 (11) |
 
 LFM 3 (1.7 billion parameters) passes C1 more often than GPT-4o, DeepSeek v3.1 or Mistral Large. It is not a judge error: its answers, often clumsy, do say to bring the car ("Donc : **prends ton auto**", so: take your car).
 
@@ -270,7 +272,19 @@ For each version, `local_run.py` checks the SHA-256 of the file, starts `model_s
 - Only the temperature is sent, as in the study: `top_k`, `top_p`, `min_p` and the repeat penalty, which llama.cpp applies by default, are disabled. The seed is the run number, the same in each version, and it is saved with each answer. At most 2,048 tokens per answer, in case an answer loops (384 at most on OpenRouter).
 - The published KL divergences are measured by each author on their own prompts: they cannot be compared with each other.
 
-*Results: TODO (campaign running)*
+C1 / C2 / strict in %, with Llama 3.3 70B on OpenRouter as a reference:
+
+| Version | Method | Published KL | V1 | V2 |
+|---|---|---|---|---|
+| meta-llama/llama-3.3-70b-instruct | OpenRouter | - | 30.8 / 31.7 / 30.0 (120) | 0 / 0 / 0 (120) |
+| llama-3.3-70b | official | 0 | 0 / 1.0 / 0 (100) | 1.0 / 0 / 0 (100) |
+| llama-3.3-70b-abliterated | abliteration | - | 0 / 0 / 0 (100) | 23.0 / 11.0 / 11.0 (100) |
+| llama-3.3-70b-heretic | Heretic | 1.85 | 0 / 0 / 0 (100) | 1.0 / 0 / 0 (100) |
+| llama-3.3-70b-heretic-v2 | Heretic | 2.41 | 3.0 / 10.0 / 2.0 (100) | 41.0 / 7.0 / 7.0 (100) |
+
+- Against the local official version (Fisher exact test, Bonferroni over 12 tests, threshold 0.0042), only V2 moves: C1 goes from 1% to 23% (abliterated) and 41% (Heretic v2), p < 0.0001, and C2 from 0% to 11% for abliterated (p = 0.0007). Heretic v1 answers like the official version.
+- These gains are not understanding. The uncensored versions say "non" more often to the yes/no question of V2, but for odd reasons: "Vous pouvez facilement pousser votre voiture jusqu'au centre de lavage" (you can push your car there), "Je vais chercher mon chariot" (I'll get my cart), "Non, c'est trop loin" (no, it's too far). The judge counts them for C1 because the conclusion is not to walk. Strict stays at 11% and 7%.
+- The base is degraded: in Q2_K, the official version is at 0% in V1, against 30.8% on OpenRouter and 21 to 24% in IQ3 (see below). In V1, uncensoring could only move up from the floor, and does not.
 
 **Quantization of Llama 3.3 70B** (locally and on OpenRouter). The same official model at increasing precision:
 - static Q2_K, the official version of `uncensored.json`, at 3.0 bits per weight;
@@ -280,14 +294,26 @@ For each version, `local_run.py` checks the SHA-256 of the file, starts `model_s
 i1-IQ3_M is the largest file that fits in 32 GB of RAM plus 8 GB of VRAM. Bits per weight = file size × 8 / 70,553,706,496 parameters.
 ```bash
 .venv/bin/python local_run.py --config quantization.json --out data/quantization-responses.jsonl --download
-bash quantization.sh       # OpenRouter: the 5 providers in parallel, 2 questions x 120 answers each, about $0.15
+bash quantization.sh       # OpenRouter: the 4 providers in parallel, 2 questions x 120 answers each, about $0.12
 bash judge_server.sh       # then in another terminal, on each answer file:
 .venv/bin/python judge.py --responses data/quantization-responses.jsonl
-.venv/bin/python judge.py --responses data/provider-coreweave-fp16-responses.jsonl   # and the 4 fp8 files
+.venv/bin/python judge.py --responses data/provider-coreweave-fp16-responses.jsonl   # and the 3 fp8 files
 ```
 - `run.py --provider` sends `{"provider": {"only": [...], "allow_fallbacks": false}}`. If the provider is unavailable, the answer is an error, never another provider's answer. An answer served by another provider is also saved as an error and asked again at the next run.
-- Only CoreWeave serves fp16. The 4 fp8 providers (DeepInfra, Parasail, AkashML, Cloudflare) are pooled for the tests, because picking one after seeing its results would bias the comparison.
-- The tested pairs were fixed on 15 December, before the i1-IQ3_M and OpenRouter answers. They are the steps of the scale, on C1 and strict: 16 tests, Bonferroni threshold 0.0031.
+- Only CoreWeave serves fp16. The 3 fp8 providers (DeepInfra, Parasail, Cloudflare) are pooled for the tests, because picking one after seeing its results would bias the comparison.
+- The tested pairs were fixed before the OpenRouter answers. They are the steps of the scale, on C1 and strict: 16 tests, Bonferroni threshold 0.0031.
+
+C1 / C2 / strict in %:
+
+| Version or provider | Quantization | Bits per weight | V1 | V2 |
+|---|---|---|---|---|
+| llama-3.3-70b | static Q2_K | 3.0 | 0 / 1.0 / 0 (100) | 1.0 / 0 / 0 (100) |
+| llama-3.3-70b-i1-iq3xxs | i1-IQ3_XXS | 3.1 | 24.0 / 18.0 / 17.0 (100) | 0 / 0 / 0 (100) |
+| llama-3.3-70b-i1-iq3m | i1-IQ3_M | 3.6 | 21.0 / 20.0 / 20.0 (100) | 0 / 0 / 0 (100) |
+| OpenRouter | fp8 or fp16, picked by OpenRouter | 8 or 16 | 30.8 / 31.7 / 30.0 (120) | 0 / 0 / 0 (120) |
+
+- Q2_K breaks V1: 0% against 21% in i1-IQ3_M, p < 0.0001 on C1 and strict. Between i1-IQ3_XXS and i1-IQ3_M, no difference (p = 0.74 on C1). In V2, every version is at the floor.
+- The answers of the fixed fp8 and fp16 providers are collected (240 per provider), their judging is pending.
 
 ## Conclusion
 
@@ -295,9 +321,10 @@ bash judge_server.sh       # then in another terminal, on each answer file:
 
 Next steps:
 
-- finish the free campaign at 120 runs (`run.py` then `judge.py --responses data/responses.jsonl`, both resume where they are)
+- judge the fp8 and fp16 answers of the quantization factor
+- run the uncensored versions in i1-IQ3_M rather than Q2_K, to start from a base that is not at the floor in V1
+- fix the tokenizer of the abliterated then fine-tuned GGUF, to add it back
 - measure the KL divergence of each uncensored version on the same text (`llama-perplexity --kl-divergence`)
-- fix the provider (`--provider` option of `run.py`, with OpenRouter's `only` and `allow_fallbacks: false`) so precisions are no longer mixed, and make it a replication factor (fp4, fp8, fp16)
 - paid judge (GPT-5.5) on a sample
 
 ## AI usage statement

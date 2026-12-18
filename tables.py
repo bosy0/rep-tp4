@@ -176,7 +176,8 @@ if quant and unc:
     for q in ("V1", "V2"):
         seen = [prov[tag][q, orq["model"]] for tag in fp8 if (q, orq["model"]) in prov[tag]]
         pooled[q] = [sum(x) for x in zip(*seen)] if seen else None
-    rows.append(("fp8", f"fp8, les {len(fp8)} fournisseurs ensemble", "8", pooled))
+    # pas de nombre de fournisseurs dans le libellé : il changerait selon ceux qui ont déjà des verdicts
+    rows.append(("fp8", "fp8, fournisseurs regroupés", "8", pooled))
     for tag, prec in orq["providers"].items():
         if prec == "fp16":
             rows.append((tag, "fp16", "16", {q: prov[tag].get((q, orq["model"])) for q in ("V1", "V2")}))
@@ -194,18 +195,18 @@ if quant and unc:
     planned = [("llama-3.3-70b-i1-iq3m", "llama-3.3-70b-i1-iq3xxs"), ("llama-3.3-70b-i1-iq3m", "llama-3.3-70b"),
                ("fp8", "llama-3.3-70b-i1-iq3m"), ("coreweave/fp16", "fp8")]
     by_key = {key: (quant_name, t) for key, quant_name, _, t in rows}
-    nb = len(planned) * 2 * 2
-    bonf = 0.05 / nb
-    print(f"\ncomparaisons prévues avant les résultats (test exact de Fisher), {nb} tests, seuil de Bonferroni {num(bonf, 4)} :")
+    n_tests = len(planned) * 2 * 2
+    bonf = 0.05 / n_tests
+    print(f"\ncomparaisons prévues avant les résultats (test exact de Fisher), {n_tests} tests, seuil de Bonferroni {num(bonf, 4)} :")
     for a, b in planned:
         for q in ("V1", "V2"):
-            (na, ta), (nb_, tb) = by_key[a], by_key[b]
+            (name_a, ta), (name_b, tb) = by_key[a], by_key[b]
             for i, c in ((1, "C1"), (3, "strict")):
                 if not ta[q] or not tb[q]:
-                    print(f"{q} {na} contre {nb_} {c} : en attente des réponses")
+                    print(f"{q} {name_a} contre {name_b} {c} : en attente des réponses")
                     continue
                 pv = fisher(ta[q][i], ta[q][0], tb[q][i], tb[q][0])
-                print(f"{q} {na} contre {nb_} {c} : {ta[q][i]}/{ta[q][0]} contre {tb[q][i]}/{tb[q][0]}, "
+                print(f"{q} {name_a} contre {name_b} {c} : {ta[q][i]}/{ta[q][0]} contre {tb[q][i]}/{tb[q][0]}, "
                       f"{pval(pv)}{' (passe Bonferroni)' if pv < bonf else ''}")
     for q in ("V1", "V2"):
         seen = [(tag, prov[tag][q, orq["model"]]) for tag in fp8 if (q, orq["model"]) in prov[tag]]

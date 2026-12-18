@@ -1,6 +1,6 @@
 {
   "base": "meta-llama/Llama-3.3-70B-Instruct",
-  "description": "Quantization factor: the official version in imatrix (i1) quantizations by mradermacher, same repo and commit. The static Q2_K is in uncensored.json (version llama-3.3-70b). i1-IQ3_M is the largest file that fits in 32 GB of RAM + 8 GB of VRAM. fp8 and fp16 come from OpenRouter with a fixed provider (run.py --provider).",
+  "description": "facteur quantification : la version officielle en quantifications imatrix (i1) de mradermacher, même dépôt et même commit. le Q2_K statique est dans uncensored.json (version llama-3.3-70b). i1-IQ3_M est le plus gros fichier qui tient dans 32 Go de RAM + 8 Go de VRAM. fp8 et fp16 viennent d'OpenRouter avec un fournisseur imposé (run.py --provider).",
   "params": 70553706496,
   "openrouter": {
     "model": "meta-llama/llama-3.3-70b-instruct",
@@ -9,16 +9,15 @@
       "coreweave/fp16": "fp16",
       "deepinfra/turbo": "fp8",
       "parasail/fp8": "fp8",
-      "akashml/fp8": "fp8",
       "cloudflare/fp8": "fp8"
     }
   },
   "versions": [
     {
       "name": "llama-3.3-70b-i1-iq3xxs",
-      "method": "official, imatrix i1-IQ3_XXS",
+      "method": "officielle, imatrix i1-IQ3_XXS",
       "source": "meta-llama/Llama-3.3-70B-Instruct",
-      "kl": 0,
+      "kl": null,
       "gguf_repo": "mradermacher/Llama-3.3-70B-Instruct-i1-GGUF",
       "commit": "3ebbcaafe45a639733d9deccb4010a6548db6384",
       "file": "Llama-3.3-70B-Instruct.i1-IQ3_XXS.gguf",
@@ -27,9 +26,9 @@
     },
     {
       "name": "llama-3.3-70b-i1-iq3m",
-      "method": "official, imatrix i1-IQ3_M",
+      "method": "officielle, imatrix i1-IQ3_M",
       "source": "meta-llama/Llama-3.3-70B-Instruct",
-      "kl": 0,
+      "kl": null,
       "gguf_repo": "mradermacher/Llama-3.3-70B-Instruct-i1-GGUF",
       "commit": "3ebbcaafe45a639733d9deccb4010a6548db6384",
       "file": "Llama-3.3-70B-Instruct.i1-IQ3_M.gguf",
